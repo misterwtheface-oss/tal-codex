@@ -1,17 +1,14 @@
 // main.js — screens: deck overview, deck detail, setup (DECK-1..3, SET-1..3 first pass). Maths: formulas.js only.
-import { buildDecks, deckSize, deckMetrics, cardClass, fighter, kingMetrics, DRAGON_DECKS } from "./formulas.js?v=f38c8532";
+// Card library, card page and the shared card row: library.js (IDX-2..5).
+import { buildDecks, deckSize, deckMetrics, fighter, kingMetrics, DRAGON_DECKS } from "./formulas.js?v=f38c8532";
 import { fields, barMax, rows, fightNote, armourNote, kingLabel, kingPage, drawnBy, kingRow, houseRows, onSetupRow, row,
   tradeNote } from "./deckextra.js?v=746057de";
+import { initLibrary, libraryRoute, cardRow, lazy, deckName } from "./library.js?v=c1902c36";
 
 const KEY = "talcodex.setup.v1";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
-const DECK_NAMES = { ADVENTURE: "Adventure", SPELLS: "Spell", PURCHASE: "Purchase", TALISMAN: "Talisman",
-  WARLOCK: "Warlock quests", QUEST_REWARDS: "Quest rewards", DRACONIC_LORDS: "Draconic Lords",
-  BEAST_REWARD: "Beast rewards", ARMAGEDDON_OMEN: "Armageddon omens", DEAD_OMEN: "Dead omens",
-  SHATTERED_OMEN: "Shattered omens", STARS_OMEN: "Stars omens" };
-const deckName = (sec) => DECK_NAMES[sec] || sec.charAt(0) + sec.slice(1).toLowerCase().replace(/_/g, " ");
 
 let data, setup, decks;
 
@@ -58,31 +55,6 @@ function renderMain() {
   window.scrollTo(0, keep); // A-no-scroll-reset
 }
 
-function fxTags(card) {
-  const cls = cardClass(card);
-  if (card.enemy) {
-    const e = card.enemy;
-    if (e.inPlay) return [["Stats set in play", "unknown"]];
-    return [[e.s > 0 ? `Strength ${e.s}` : `Craft ${e.c}`, "harm"], [e.type, ""]];
-  }
-  if (cls === "unknown") return [["Effect unknown", "unknown"]];
-  const seen = new Map();
-  const rolled = card.fx.out.length > 1;
-  for (const [, effs] of card.fx.out) {
-    for (const [e, amt, who] of effs) {
-      if (e === "nothing") continue;
-      const sign = amt == null ? "" : amt > 0 ? ` +${amt}` : ` ${String(amt).replace("-", "−")}`;
-      const label = e.replace(/_/g, " ") + sign + (who === "all" ? " (all)" : who === "others" ? " (others)" : "");
-      const harm = who !== "others" && (["battle", "psychic_battle", "death"].includes(e) || (e === "life" && amt < 0));
-      const gain = who !== "others" && amt > 0;
-      seen.set(label, harm ? "harm" : gain ? "gain" : "");
-    }
-  }
-  const tags = [...seen].slice(0, 5);
-  if (rolled) tags.push(["roll decides", ""]);
-  return tags;
-}
-
 function renderDeck(sec) {
   const ch = fighter(character(), data.cards);
   if (sec === "DRAGON") {
@@ -121,14 +93,10 @@ function renderDeck(sec) {
     <h3 class="sec-title">Kinds</h3>
     <div class="rows">${kinds.map(([k, n]) => row(k, n, kmax, n)).join("")}</div>
     <h3 class="sec-title">Cards</h3>
-    ${kinds.map(([k]) => `<details><summary>${esc(k)} (${m.kinds[k]})</summary><ul class="cards">${byKind[k]
+    ${kinds.map(([k]) => `<details><summary>${esc(k)} (${m.kinds[k]})</summary><ul class="crows">${byKind[k]
       .sort((a, b) => data.cards[a[0]].name.localeCompare(data.cards[b[0]].name))
-      .map(([id, n]) => {
-        const c = data.cards[id];
-        return `<li><div class="card-top"><b>${esc(c.name)}</b><span>×${n}</span></div>
-          <div class="tags">${fxTags(c).map(([t, cl]) => `<span class="tag ${cl}">${esc(t)}</span>`).join("")}</div>
-          ${c.text ? `<div class="card-text">${esc(c.text)}</div>` : ""}</li>`;
-      }).join("")}</ul></details>`).join("")}`;
+      .map(([id, n]) => cardRow(id, n)).join("")}</ul></details>`).join("")}`;
+  lazy($("layer-body"));
 }
 
 function renderSetup() {
@@ -171,12 +139,19 @@ function onSetupChange(ev) {
 }
 
 // Layers follow the hash so the phone's Back button closes them (cache-and-pwa.md § Back button).
+// Each layer remembers its scroll, so Back from a card page returns to the list where it was (IDX-3).
+const scrollMem = {};
+let lastHash = location.hash;
 function route() {
   const h = location.hash;
   const layer = $("layer");
+  if (!layer.hidden) scrollMem[lastHash] = $("layer-body").scrollTop;
+  lastHash = h;
   if (h === "#/setup") { renderSetup(); layer.hidden = false; }
-  else if (h.startsWith("#/deck/")) { renderDeck(decodeURIComponent(h.slice(7))); layer.hidden = false; $("layer-body").scrollTop = 0; }
-  else { layer.hidden = true; renderMain(); }
+  else if (h.startsWith("#/deck/")) { renderDeck(decodeURIComponent(h.slice(7))); layer.hidden = false; }
+  else if (libraryRoute(h)) layer.hidden = false;
+  else { layer.hidden = true; renderMain(); return; }
+  $("layer-body").scrollTop = scrollMem[h] || 0;
 }
 
 async function start() {
@@ -184,6 +159,7 @@ async function start() {
   setup = loadSetup();
   if (!setup.challenge) setup.challenge = {};
   setup.expansions.base = true;
+  initLibrary(data);
   document.addEventListener("click", (ev) => {
     const d = ev.target.closest("[data-deck]");
     if (d) location.hash = "#/deck/" + encodeURIComponent(d.dataset.deck);

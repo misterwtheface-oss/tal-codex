@@ -73,16 +73,80 @@ select { width: 100%; font: inherit; color: var(--ink); background: var(--panel)
 .switch:checked { background: var(--gold); }
 .switch:checked::after { left: 21px; background: var(--bg); }
 
-.cards { list-style: none; margin: 0; padding: 0; }
-.cards li { padding: 8px 0; border-bottom: 1px solid var(--line); }
-.card-top { display: flex; justify-content: space-between; gap: 8px; }
-.card-top b { font-weight: 600; }
-.card-top span { color: var(--dim); font-size: 13px; white-space: nowrap; }
 .tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
 .tag { font-size: 12px; padding: 1px 7px; border-radius: 10px; background: var(--panel-2); color: var(--dim); }
 .tag.harm { color: #f0b3a5; background: #4a2219; }
 .tag.gain { color: #bfe0bc; background: #213a20; }
 .tag.unknown { color: #d5d8de; background: #3a3d44; }
-.card-text { font-size: 13px; color: var(--dim); margin-top: 3px; }
 details summary { cursor: pointer; color: var(--dim); font-size: 13px; }
 select.inline { width: auto; flex: none; padding: 6px 8px; font-size: 14px; }
+
+/* ---- Card library, card page, card rows (IDX-2..4). Card pieces: DESIGN.md § Card pieces. */
+.top-acts { display: flex; gap: 6px; flex: none; }
+.top-acts .btn { padding: 7px 10px; font-size: 14px; }
+.top h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.lib-tools { position: sticky; top: -12px; z-index: 1; background: var(--bg); padding: 0 0 8px; margin-bottom: 4px; }
+.search { width: 100%; font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line);
+  border-radius: 8px; padding: 9px 10px; margin-bottom: 6px; }
+.lib-selects { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.lib-selects select { padding: 7px 6px; font-size: 13px; text-overflow: ellipsis; }
+
+.crows { list-style: none; margin: 0; padding: 0; }
+.crows li { border-bottom: 1px solid var(--line); }
+.crows .empty { padding: 14px 2px; color: var(--dim); }
+.crow { display: flex; gap: 10px; align-items: center; padding: 6px 2px; color: inherit; text-decoration: none; }
+.crow:active { background: var(--panel); }
+.crow-main { display: flex; flex-direction: column; min-width: 0; flex: 1; gap: 2px; }
+.crow-top { display: flex; justify-content: space-between; gap: 8px; }
+.crow-top b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.copies { color: var(--dim); font-size: 13px; white-space: nowrap; }
+.crow-sub { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--dim); min-width: 0; }
+.crow-sub > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nums { display: inline-flex; align-items: center; gap: 4px; color: var(--ink); white-space: nowrap; }
+.crow .tags { margin-top: 0; }
+
+/* Game card: frame texture stretched to the card's portrait shape, picture in the frame's window (rect from the
+   texture's alpha, build_art.window). Frames without alpha draw the picture on top (.top). */
+.mini, .bigcard { position: relative; display: block; flex: none; aspect-ratio: 2 / 3; }
+.mini { width: 44px; }
+.mini img, .bigcard img { position: absolute; display: block; }
+.mini .frm, .bigcard .frm { inset: 0; width: 100%; height: 100%; z-index: 1; }
+.mini .pic, .bigcard .pic { z-index: 0; object-fit: fill; }
+.mini.top .pic, .bigcard.top .pic { z-index: 2; }
+.mini.back img, .bigcard.back img { inset: 0; width: 100%; height: 100%; border-radius: 3px; }
+.nopic { position: absolute; z-index: 3; left: 0; right: 0; bottom: 6%; text-align: center; font-style: normal;
+  font-size: 10px; line-height: 1.3; color: var(--ink); background: #000000b0; }
+.bigcard .nopic { font-size: 13px; padding: 4px 0; bottom: 8%; }
+.bigcard { width: min(280px, 72vw); margin: 0 auto; }
+.bigcard .ttl { position: absolute; z-index: 3; left: 10%; right: 10%; top: 4.2%; height: 9.6%; display: flex;
+  align-items: center; justify-content: center; font-weight: 700; font-size: 15px; color: #2a1f15;
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* Stat badge: the game's Frame_<Stat>_Button01 texture, number in its round socket (centre, 58% down). */
+.badge { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px;
+  background: center / contain no-repeat; font-size: 11px; font-weight: 700; color: #fff; text-shadow: 0 0 2px #000, 0 0 2px #000;
+  padding-top: 4px; flex: none; }
+.badge.big { width: 44px; height: 44px; font-size: 16px; padding-top: 7px; }
+
+.cardpage { display: flex; flex-direction: column; gap: 12px; }
+.cardinfo { display: flex; flex-direction: column; gap: 8px; }
+.kindline { color: var(--dim); font-size: 14px; text-align: center; }
+.bignums { display: flex; justify-content: center; gap: 16px; }
+.bn { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; }
+.cardtext { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px;
+  font-size: 14px; }
+.fit { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.fit-lab { font-size: 12px; color: var(--dim); text-transform: uppercase; letter-spacing: .06em; }
+.fit-row { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; padding: 1px 0; }
+.expn { display: inline-flex; align-items: center; gap: 6px; margin-right: 12px; font-size: 14px; }
+/* Emblems are black silhouettes drawn on the light card in game: give them a light plate here. */
+.emb { position: static !important; width: 24px; height: 24px; padding: 2px; border-radius: 50%; background: var(--ink); }
+
+@media (min-width: 700px) {
+  .cardpage { flex-direction: row; align-items: flex-start; }
+  .bigcard { margin: 0; }
+  .cardinfo { flex: 1; }
+  .kindline, .bignums { text-align: left; justify-content: flex-start; }
+}
+.mini img:not([src]), .bigcard img:not([src]) { visibility: hidden; }
