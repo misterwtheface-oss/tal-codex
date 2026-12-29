@@ -33,8 +33,8 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; color: var(--ink); }
 html { background: var(--wood); }
-/* Page ground: the game's wood, darkened so text on it reads (the game puts its panels over it). 200 px tile = the
-   texture's authored 600 px at 3x. */
+/* Page ground: the game's wood, darkened so text on it reads (the game puts its panels over it). 200 px tile of the
+   400 px output (2x; authored 600 px, so never drawn above its authored size). */
 body { min-height: 100vh; background: linear-gradient(#000000b8, #000000b8), var(--tx-wood) 0 0 / 200px 200px var(--wood);
   font: 15px/1.4 var(--font); font-variant-numeric: tabular-nums; }
 h1, h2, h3 { margin: 0; font-weight: 700; }
@@ -155,7 +155,8 @@ select.inline { width: auto; flex: none; padding: 4px 26px 4px 6px; font-size: 1
 /* ---- Card library, card page, card rows (IDX-2..4). Card pieces: DESIGN.md § Card pieces. */
 .lib-tools { position: sticky; top: -6px; z-index: 1; background: var(--lacquer); padding: 0 0 8px; margin-bottom: 4px; }
 .search { width: 100%; font: inherit; padding: 6px 8px; margin-bottom: 6px; }
-.lib-selects { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+/* Expansion column wider: "All expansions" fits at 390 px; deck and kind labels are short. */
+.lib-selects { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
 .lib-selects select { padding: 5px 22px 5px 5px; font-size: 13px; text-overflow: ellipsis; background-position: right 5px center, 0 0; }
 
 /* List rows on the menu-row navy (config/menu_bg_bar_mid); pressed = the selected-row blue (config/menu_bar_mid). */
