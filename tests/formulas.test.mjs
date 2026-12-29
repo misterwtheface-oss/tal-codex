@@ -130,4 +130,10 @@ let artBytes = 0;
 for (const sub of ["s", "c", "ui"]) for (const f of readdirSync(new URL(sub + "/", artDir))) artBytes += statSync(new URL(`${sub}/${f}`, artDir)).size;
 assert.ok(artBytes < 12 * 1024 * 1024, `art ${artBytes} bytes`);
 
+// Light first load: card text and citations live in cardtext.json (fetched on demand), one entry per card.
+const ctext = JSON.parse(readFileSync(new URL("../data/cardtext.json", import.meta.url), "utf8")).cards;
+assert.equal(Object.keys(ctext).length, Object.keys(C).length);
+assert.ok(!("text" in C.OGRE) && /Ogre has decided/.test(ctext.OGRE[0]));
+assert.ok(statSync(new URL("../data/data.json", import.meta.url)).size < 700 * 1024, "data.json first load");
+
 console.log(`formulas: all checks pass (base Adventure ${enemies}/106 enemies)`);

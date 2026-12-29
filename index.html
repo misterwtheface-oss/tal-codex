@@ -5,12 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1c140d">
 <title>Talisman Codex</title>
-<link rel="stylesheet" href="app/css/app.css?v=5f1f7d71">
+<link rel="stylesheet" href="app/css/app.css?v=bd4830af">
 </head>
 <body>
 <header class="top">
   <h1>Talisman Codex</h1>
   <div class="top-acts"><button class="btn" id="open-library" type="button">Browse cards</button>
+  <button class="btn" id="open-chars" type="button">Browse characters</button>
   <button class="btn" id="open-setup" type="button">Change setup</button></div>
 </header>
 <main id="main" class="main"></main>
@@ -18,7 +19,7 @@
   <div class="layer-bar"><button class="btn" id="back" type="button">Back</button><h2 id="layer-title"></h2></div>
   <div id="layer-body" class="layer-body"></div>
 </section>
-<script type="module" src="app/js/main.js?v=cc3c21c5"></script>
+<script type="module" src="app/js/main.js?v=f40fe0ea"></script>
 <script>
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("sw.js").catch(() => {});

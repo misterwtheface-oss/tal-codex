@@ -3,7 +3,8 @@
 import { buildDecks, deckSize, deckMetrics, fighter, kingMetrics, DRAGON_DECKS } from "./formulas.js?v=f38c8532";
 import { fields, barMax, rows, fightNote, armourNote, kingLabel, kingPage, drawnBy, kingRow, houseRows, onSetupRow, row,
   tradeNote } from "./deckextra.js?v=746057de";
-import { initLibrary, libraryRoute, cardRow, lazy, deckName } from "./library.js?v=c1902c36";
+import { initLibrary, libraryRoute, cardRow, lazy, deckName, loadText } from "./library.js?v=b7b64b64";
+import { charRoute, initCharacters } from "./characters.js?v=13040c27";
 
 const KEY = "talcodex.setup.v1";
 const $ = (id) => document.getElementById(id);
@@ -138,6 +139,12 @@ function onSetupChange(ev) {
   renderMain();
 }
 
+// Characters screens (characters.js): the setup character is read and set through these hooks.
+const charHooks = {
+  current: () => setup.character,
+  pick: (id) => { setup.character = id; save(); renderMain(); },
+};
+
 // Layers follow the hash so the phone's Back button closes them (cache-and-pwa.md § Back button).
 // Each layer remembers its scroll, so Back from a card page returns to the list where it was (IDX-3).
 const scrollMem = {};
@@ -147,7 +154,8 @@ function route() {
   const layer = $("layer");
   if (!layer.hidden) scrollMem[lastHash] = $("layer-body").scrollTop;
   lastHash = h;
-  if (h === "#/setup") { renderSetup(); layer.hidden = false; }
+  if (charRoute(h, $("layer-title"), $("layer-body"), charHooks)) layer.hidden = false;
+  else if (h === "#/setup") { renderSetup(); layer.hidden = false; }
   else if (h.startsWith("#/deck/")) { renderDeck(decodeURIComponent(h.slice(7))); layer.hidden = false; }
   else if (libraryRoute(h)) layer.hidden = false;
   else { layer.hidden = true; renderMain(); return; }
@@ -159,6 +167,7 @@ async function start() {
   setup = loadSetup();
   if (!setup.challenge) setup.challenge = {};
   setup.expansions.base = true;
+  decks = buildDecks(data, setup); // a #/deck/<X> link opened directly needs the decks before route()
   initLibrary(data);
   document.addEventListener("click", (ev) => {
     const d = ev.target.closest("[data-deck]");
@@ -167,7 +176,11 @@ async function start() {
   $("open-setup").onclick = () => { if (location.hash !== "#/setup") location.hash = "#/setup"; };
   $("back").onclick = () => (history.length > 1 ? history.back() : (location.hash = ""));
   $("layer-body").addEventListener("change", onSetupChange);
+  initCharacters($("layer-body"), charHooks);
+  $("open-chars").onclick = () => { if (location.hash !== "#/chars") location.hash = "#/chars"; };
   window.addEventListener("hashchange", route);
   route();
+  // Card text is not in the first load (data.json); fetch it once the screen is up so it is cached for offline use.
+  setTimeout(loadText, 2500);
 }
 start();

@@ -13,6 +13,13 @@ const DECK_NAMES = { ADVENTURE: "Adventure", SPELLS: "Spell", PURCHASE: "Purchas
 export const deckName = (sec) => DECK_NAMES[sec] || sec.charAt(0) + sec.slice(1).toLowerCase().replace(/_/g, " ");
 
 let data;
+let text; // id -> [text, ev, fxEv[], itemEv] from data/cardtext.json (loaded on demand, kept light out of data.json)
+let textLoading;
+export function loadText() {
+  textLoading ||= fetch("data/cardtext.json").then((r) => r.json()).then((d) => (text = d.cards))
+    .catch(() => { textLoading = null; });
+  return textLoading;
+}
 let index; // id -> [{file, exp, challenge, short, sec, n}]
 const filt = { q: "", exp: "", deck: "", kind: "" };
 
@@ -41,9 +48,15 @@ export function fxTags(card) {
   }
   if (cardClass(card) === "unknown") return [["Effect unknown", "unknown"]];
   const seen = new Map();
+  const it = card.item; // objects.json bonuses (Armour::GetArmourThreshold etc., cited in cardtext.json)
+  if (it) {
+    if (it.save) seen.set(`saves on ${it.save}+`, "gain");
+    if (it.s) seen.set(`Strength +${it.s}`, "gain");
+    if (it.c) seen.set(`Craft +${it.c}`, "gain");
+  }
   for (const [, effs] of card.fx.out) {
     for (const [e, amt, who] of effs) {
-      if (e === "nothing") continue;
+      if (e === "nothing" || (it && e === "object_gain")) continue;
       const sign = amt == null ? "" : amt > 0 ? ` +${amt}` : ` ${String(amt).replace("-", "−")}`;
       const label = e.replace(/_/g, " ") + sign + (who === "all" ? " (all)" : who === "others" ? " (others)" : "");
       const harm = who !== "others" && (["battle", "psychic_battle", "death"].includes(e) || (e === "life" && amt < 0));
@@ -186,6 +199,13 @@ export function renderCard(id) {
   const exps = [...new Map(rows.map((r) => [r.exp.id, r.exp])).values()];
   const secs = [...new Set(rows.map((r) => r.sec))];
   const spaces = secs.filter((s) => data.spaces.decks[s]);
+  const t = text && text[id];
+  if (!text) loadText().then(() => { if (location.hash === "#/card/" + encodeURIComponent(id)) {
+    const keep = $("layer-body").scrollTop;
+    renderCard(id);
+    $("layer-body").scrollTop = keep; // A-no-scroll-reset
+  } });
+  const cites = t ? [t[1], ...(t[2] || []), t[3]].filter(Boolean) : [];
   $("layer-title").textContent = c.name;
   $("layer-body").innerHTML = `
     <div class="cardpage">
@@ -194,7 +214,7 @@ export function renderCard(id) {
         <div class="kindline">${esc(c.kind)}${c.enemy && c.enemy.type ? ` · ${esc(c.enemy.type)}` : ""}</div>
         ${nums.length ? `<div class="bignums">${nums.map(([s, l, v]) => `<span class="bn">${badge(s, v, true)}<span>${l} ${v}</span></span>`).join("")}</div>` : ""}
         ${c.enemy && c.enemy.inPlay ? `<p class="stats">Strength and Craft are set in play.</p>` : ""}
-        ${c.text ? `<div class="cardtext">${esc(c.text)}</div>` : ""}
+        ${!text ? `<div class="cardtext stats">Loading the card text…</div>` : t && t[0] ? `<div class="cardtext">${esc(t[0])}</div>` : ""}
         ${!c.enemy && fxTags(c).length ? `<div class="tags">${tagsHtml(c)}</div>` : ""}
       </div>
     </div>
@@ -206,7 +226,8 @@ export function renderCard(id) {
       ${spaces.map((s) => `<div class="fit"><div class="fit-lab">Spaces that draw ${esc(deckName(s))}</div><div>${data.spaces.decks[s].map(([reg, names]) =>
         `<div class="fit-row"><span><b>${esc(reg)}</b>: ${names.map(esc).join(", ")}</span></div>`).join("")}</div></div>`).join("")}
       ${secs.some((s) => !data.spaces.decks[s]) ? `<p class="stats">No board space draws straight from: ${secs.filter((s) => !data.spaces.decks[s]).map(deckName).map(esc).join(", ")}.</p>` : ""}`
-    : `<div class="fit"><div class="fit-lab">How it enters play</div><div>Not in any deck; how it enters play is not yet known.</div></div>`}`;
+    : `<div class="fit"><div class="fit-lab">How it enters play</div><div>Not in any deck; how it enters play is not yet known.</div></div>`}
+    ${cites.length ? `<details class="cites"><summary>Show the code behind this card</summary><ul>${cites.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></details>` : ""}`;
   return true;
 }
 
