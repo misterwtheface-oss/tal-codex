@@ -1,5 +1,6 @@
 // main.js — screens: deck overview, deck detail, setup (DECK-1..3, SET-1..3 first pass). Maths: formulas.js only.
 import { buildDecks, deckSize, deckMetrics, cardClass } from "./formulas.js?v=feeeddf6";
+import { charRoute, initCharacters } from "./characters.js?v=da205421";
 
 const KEY = "talcodex.setup.v1";
 const $ = (id) => document.getElementById(id);
@@ -167,11 +168,18 @@ function onSetupChange(ev) {
   renderMain();
 }
 
+// Characters screens (characters.js): the setup character is read and set through these hooks.
+const charHooks = {
+  current: () => setup.character,
+  pick: (id) => { setup.character = id; save(); renderMain(); },
+};
+
 // Layers follow the hash so the phone's Back button closes them (cache-and-pwa.md § Back button).
 function route() {
   const h = location.hash;
   const layer = $("layer");
-  if (h === "#/setup") { renderSetup(); layer.hidden = false; }
+  if (charRoute(h, $("layer-title"), $("layer-body"), charHooks)) layer.hidden = false;
+  else if (h === "#/setup") { renderSetup(); layer.hidden = false; }
   else if (h.startsWith("#/deck/")) { renderDeck(decodeURIComponent(h.slice(7))); layer.hidden = false; $("layer-body").scrollTop = 0; }
   else { layer.hidden = true; renderMain(); }
 }
@@ -188,6 +196,8 @@ async function start() {
   $("open-setup").onclick = () => { if (location.hash !== "#/setup") location.hash = "#/setup"; };
   $("back").onclick = () => (history.length > 1 ? history.back() : (location.hash = ""));
   $("layer-body").addEventListener("change", onSetupChange);
+  initCharacters($("layer-body"), charHooks);
+  $("open-chars").onclick = () => { if (location.hash !== "#/chars") location.hash = "#/chars"; };
   window.addEventListener("hashchange", route);
   route();
 }

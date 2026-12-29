@@ -1,9 +1,9 @@
 /*
   sw.js — Talisman Codex service worker (offline after one visit, UI-2; house scheme, cache-and-pwa.md).
-  Navigations and data/data.json are network-first (fresh online, cached offline); stamped js/css (?v=) are
+  Navigations and data/*.json are network-first (fresh online, cached offline); stamped js/css (?v=) are
   cache-first. BUILD is stamped by ../tools/app/stamp_cache.py, so each deploy replaces the shell cache.
 */
-const BUILD = "40d07949";
+const BUILD = "b5ae803e";
 const SHELL = `tal-shell-${BUILD}`;
 
 self.addEventListener("install", () => self.skipWaiting());
@@ -43,5 +43,5 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
   const nav = request.mode === "navigate";
-  e.respondWith(nav || url.pathname.endsWith("/data/data.json") ? networkFirst(request) : cacheFirst(request));
+  e.respondWith(nav || /\/data\/[^/]+\.json$/.test(url.pathname) ? networkFirst(request) : cacheFirst(request));
 });
