@@ -1,5 +1,5 @@
 // node tests/formulas.test.mjs — acceptance checks for DAT-2, DECK-1, DECK-2 against the built data.
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync, statSync, readdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { buildDecks, deckSize, battleOdds, deckMetrics } from "../app/js/formulas.js";
 
@@ -31,5 +31,22 @@ const enemies = Object.entries(base.ADVENTURE).filter(([id]) => data.cards[id].e
 const m = deckMetrics(base.ADVENTURE, data.cards, null);
 near(m.p.enemy, enemies / 106);
 near(m.p.enemy + m.p.harm + m.p.gain + m.p.other + m.p.unknown, 1);
+
+// IDX-2: every card is in the library; Ogre has its picture (row + card page) and Strength 5.
+assert.equal(Object.keys(data.cards).length, 2052);
+const ogre = data.cards.OGRE;
+assert.equal(ogre.enemy.s, 5);
+const artDir = new URL("../app/art/", import.meta.url);
+assert.ok(ogre.a && existsSync(new URL(`s/${ogre.a}.webp`, artDir)), "Ogre row picture");
+assert.ok(ogre.b && existsSync(new URL(`c/${ogre.b}.webp`, artDir)), "Ogre card-page picture");
+// A card with no proven picture falls back to its deck back (IDX-2), which must exist.
+assert.ok(!data.cards.ALIGNMENT_GOOD.a);
+assert.ok(existsSync(new URL(`ui/${data.art.backs.ADVENTURE.s}.webp`, artDir)));
+// IDX-3: Ogre's deck (Adventure) is drawn on board spaces.
+assert.ok(data.spaces.decks.ADVENTURE.length > 0);
+// IDX-5: all art together under 12 MB.
+let artBytes = 0;
+for (const sub of ["s", "c", "ui"]) for (const f of readdirSync(new URL(sub + "/", artDir))) artBytes += statSync(new URL(`${sub}/${f}`, artDir)).size;
+assert.ok(artBytes < 12 * 1024 * 1024, `art ${artBytes} bytes`);
 
 console.log(`formulas: all checks pass (base Adventure ${enemies}/106 enemies)`);

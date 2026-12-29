@@ -2,16 +2,19 @@
   sw.js — Talisman Codex service worker (offline after one visit, UI-2; house scheme, cache-and-pwa.md).
   Navigations and data/data.json are network-first (fresh online, cached offline); stamped js/css (?v=) are
   cache-first. BUILD is stamped by ../tools/app/stamp_cache.py, so each deploy replaces the shell cache.
+  Card art (app/art/, IDX-5) goes into its own cache that survives deploys: a picture is cached the first time it is
+  seen and served offline after; its file name carries its content hash, so a cached copy is never stale.
 */
-const BUILD = "40d07949";
+const BUILD = "9e0de608";
 const SHELL = `tal-shell-${BUILD}`;
+const ART = "tal-art-v1";
 
 self.addEventListener("install", () => self.skipWaiting());
 
 self.addEventListener("activate", (e) => {
   e.waitUntil(
     (async () => {
-      for (const n of await caches.keys()) if (n !== SHELL) await caches.delete(n);
+      for (const n of await caches.keys()) if (n !== SHELL && n !== ART) await caches.delete(n);
       await self.clients.claim();
     })()
   );
@@ -28,8 +31,8 @@ async function networkFirst(request) {
   }
 }
 
-async function cacheFirst(request) {
-  const cache = await caches.open(SHELL);
+async function cacheFirst(request, name = SHELL) {
+  const cache = await caches.open(name);
   const hit = await cache.match(request);
   if (hit) return hit;
   const fresh = await fetch(request);
@@ -43,5 +46,6 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
   const nav = request.mode === "navigate";
-  e.respondWith(nav || url.pathname.endsWith("/data/data.json") ? networkFirst(request) : cacheFirst(request));
+  if (url.pathname.includes("/app/art/")) e.respondWith(cacheFirst(request, ART));
+  else e.respondWith(nav || url.pathname.endsWith("/data/data.json") ? networkFirst(request) : cacheFirst(request));
 });

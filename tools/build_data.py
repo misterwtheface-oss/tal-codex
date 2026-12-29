@@ -11,6 +11,8 @@ import json
 import pathlib
 import sys
 
+import build_art
+
 APP = pathlib.Path(__file__).resolve().parent.parent
 EXT = APP.parent / "_tal_extract" / "data"
 OUT = APP / "data" / "data.json"
@@ -25,6 +27,41 @@ ENCOUNTER = ["ADVENTURE", "DUNGEON", "HIGHLAND", "CITY", "WOODLAND", "BRIDGE", "
 
 def load(name):
     return json.loads((EXT / name).read_text(encoding="utf-8"))
+
+
+REGION = {"OUTER": "Outer Region", "MIDDLE": "Middle Region", "INNER": "Inner Region", "DUNGEON": "Dungeon",
+          "HIGHLAND": "Highland", "CITY": "City", "WOODLAND": "Woodland", "DRAGON_REALM": "Dragon Realm",
+          "DRAGON_TOWER": "Dragon Tower", "CATA_OUTER": "Cataclysm Outer Region",
+          "CATA_MIDDLE": "Cataclysm Middle Region", "CATA_INNER": "Cataclysm Inner Region",
+          "WRAITH_LORDS_DOMAIN": "Wraith Lord's Domain", "RAT_QUEENS_LAIR": "Rat Queen's Lair"}
+# board.json encounter.deck text -> deck sections it draws from (GameState::GetDeckFromBoardPosition @ 0x1baf1a0).
+DECK_OF = [("Adventure", ["ADVENTURE"]), ("Dungeon", ["DUNGEON"]), ("Highland", ["HIGHLAND"]), ("City", ["CITY"]),
+           ("Woodland", ["WOODLAND"]), ("Bridge", ["BRIDGE"]), ("Dragon King", ["GRILIPUS", "VARTHRAX", "CADORUS"])]
+
+
+def spaces():
+    """Board spaces that draw each encounter deck: {section: [[region, [space names]]]} (IDX-3 "Where it fits").
+    Only the square's region and encounter deck are used (both from code, board.json src); overlay terrains draw
+    from their host region's deck and are left out."""
+    board = load("board.json")
+    out = {}
+    for sq in board["squares"]:
+        enc = sq.get("encounter") or {}
+        deck = enc.get("deck") or ""
+        if enc.get("type") != "draw" or sq["region"] not in REGION:
+            continue
+        for prefix, secs in DECK_OF:
+            if deck.startswith(prefix):
+                for sec in secs:
+                    regs = out.setdefault(sec, {})
+                    names = regs.setdefault(REGION[sq["region"]], [])
+                    if sq["name"] not in names:
+                        names.append(sq["name"])
+                break
+    rank = list(REGION.values())
+    return {"ev": "board.json squares[].encounter.deck (GameState::GetDeckFromBoardPosition @ 0x1baf1a0)",
+            "decks": {sec: [[r, sorted(n)] for r, n in sorted(regs.items(), key=lambda kv: rank.index(kv[0]))]
+                      for sec, regs in sorted(out.items())}}
 
 
 def main():
@@ -71,8 +108,9 @@ def main():
     if got != want:
         sys.exit(f"base deck counts {got} != {want} (DAT-2)")
 
+    # Library (IDX-2): every card, drawn from a deck or not.
     out_cards = {}
-    for cid in sorted(used):
+    for cid in sorted(cards):
         c = cards[cid]
         rec = {"name": c.get("name") or cid, "kind": c.get("kind") or "Unknown", "text": c.get("text", ""),
                "ev": c.get("evidence", "")}
@@ -94,6 +132,21 @@ def main():
             }
         out_cards[cid] = rec
 
+    # Home deck of a card = the first deck section it sits in (encounter decks first): picks its frame and back.
+    sections = {}
+    for fname, secs in files.items():
+        for sec, ids in secs.items():
+            for cid in ids:
+                sections.setdefault(cid, set()).add(sec)
+    order = {s: i for i, s in enumerate(ENCOUNTER)}
+    used_sections = set()
+    for cid, secs in sections.items():
+        out_cards[cid]["home"] = min(secs, key=lambda s: (order.get(s, 99), s))
+        used_sections |= secs
+    art, ui = build_art.build(EXT, out_cards, used_sections)
+    for cid, rec in art.items():
+        out_cards[cid].update(rec)
+
     characters = []
     for c in chars:
         if c["kind"] != "selectable":
@@ -114,6 +167,8 @@ def main():
         "encounter": ENCOUNTER,
         "cards": out_cards,
         "characters": characters,
+        "art": ui,
+        "spaces": spaces(),
         "ev": {"merge": "10_decks_and_draws.md § 1 Merging", "regionDecks": "10_decks_and_draws.md § 1 Region decks",
                "battle": "30_battle.md § Attack score, § Dice", "effects": "card_effects/*.json (DAT-4)"},
     }
