@@ -2,8 +2,8 @@
 // stat tests at the character's starting stats, "interacts with", variants, unknowns, drafted strategy) and the
 // board-wide modifiers. Data: data/board.json (tools/build_data.py <- _tal_extract tools/space_guide.py), loaded on
 // first visit. Routes: #/board, #/space/<key>. Maths: formulas.js only (P8); no game rule lives here (D-006).
-import { rollUnder, statRollRows, spaceFight } from "./formulas.js?v=cde3f068";
-import { pct, row } from "./deckextra.js?v=e8752790";
+import { rollUnder, statRollRows, spaceFight } from "./formulas.js?v=98dcedb9";
+import { pct, row } from "./deckextra.js?v=85de8058";
 import { renderDossier } from "./characters.js?v=12027fee";
 
 const KEY = "talcodex.board.v1";

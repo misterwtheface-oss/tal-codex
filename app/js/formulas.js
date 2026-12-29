@@ -210,3 +210,42 @@ export function spaceFight(f, test) {
   if (test.stat === "s|c") { const a = at("s"), b = at("c"); return a.win >= b.win ? a : b; }
   return at(test.stat);
 }
+
+// Expansions (EXP-1..3, SPEC § 5 rule 13). An expansion's own cards = its deck file under the setup (deckFile:
+// challenge / short-deck choice); the shared decks merge every enabled file (buildDecks). All figures are counts.
+export const expFile = (data, exp, setup) => data.files[deckFile(exp, setup)] || {};
+
+// Enemy profile of a list of cards {id: copies}: share of enemies, average printed Strength (Strength enemies) and
+// Craft (Craft-only enemies). Enemies with stats set in play or never fought are counted as enemies, not averaged.
+export function enemyProfile(deck, cards) {
+  const N = deckSize(deck);
+  let en = 0, sN = 0, sSum = 0, cN = 0, cSum = 0;
+  for (const [id, n] of Object.entries(deck)) {
+    const e = cards[id] && cards[id].enemy;
+    if (!e) continue;
+    en += n;
+    if (e.inPlay || e.noFight) continue;
+    if (e.s > 0) { sN += n; sSum += n * e.s; } else { cN += n; cSum += n * e.c; }
+  }
+  return { N, enemy: en, enemyShare: N ? en / N : 0, avgS: sN ? sSum / sN : null, avgC: cN ? cSum / cN : null };
+}
+
+// Shared-deck impact for the current setup: Adventure size, the base game's share of it, and the chance that one
+// draw is a given single-copy card (1 in N).
+export function sharedImpact(data, setup, decks) {
+  const adv = decks.ADVENTURE || {};
+  const N = deckSize(adv);
+  const base = deckSize((expFile(data, data.expansions.find((e) => e.id === "base"), setup)).ADVENTURE || {});
+  return { N, base, baseShare: N ? base / N : 0, ...enemyProfile(adv, data.cards) };
+}
+
+// Talisman deck size: One Talisman (house rule 0x08) and Talisman Bloodbath (0x07, whose constructor builds the One
+// Talisman rule) leave 1 card. From the option text; the code that trims the deck was not traced (P1: labelled).
+export const talismanSize = (decks, setup) => {
+  const n = deckSize(decks.TALISMAN || {});
+  return setup.oneTalisman || setup.bloodbath ? Math.min(1, n) : n;
+};
+
+// Grim Reaper / Werewolf move when any player rolls a 1 to move (card text): per round, the chance at least one
+// player rolls a 1 = 1 - (5/6)^players (one movement die each).
+export const roll1Chance = (players) => 1 - (5 / 6) ** players;

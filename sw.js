@@ -5,7 +5,7 @@
   Card art (app/art/, IDX-5) goes into its own cache that survives deploys: a picture is cached the first time it is
   seen and served offline after; its file name carries its content hash, so a cached copy is never stale.
 */
-const BUILD = "e6112468";
+const BUILD = "691d66b7";
 const SHELL = `tal-shell-${BUILD}`;
 const ART = "tal-art-v1";
 

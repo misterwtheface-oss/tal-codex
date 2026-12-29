@@ -21,8 +21,10 @@ OUT = APP / "data" / "data.json"
 OUT_CHARS = APP / "data" / "characters.json"
 OUT_TEXT = APP / "data" / "cardtext.json"
 OUT_BOARD = APP / "data" / "board.json"
+OUT_EXPS = APP / "data" / "expansions.json"
 DOSSIERS = APP / "content" / "dossiers"
 SPACE_NOTES = APP / "content" / "spaces"
+EXP_NOTES = APP / "content" / "expansions"
 sys.path.insert(0, str(APP.parent / "tools" / "app"))
 
 # Expansion display names: from characters.json `expansion` where a character carries it; the two without a
@@ -232,6 +234,34 @@ def main():
     print(f"cardtext.json: {len(text)} cards, {OUT_TEXT.stat().st_size // 1024} KB")
     print(f"characters.json: {len(characters)} characters, {n_doss} dossiers, {OUT_CHARS.stat().st_size // 1024} KB")
     build_board(set(out_cards), {c["id"] for c in characters})
+    build_expansions({e["id"] for e in expansions})
+
+
+def build_expansions(exp_ids):
+    """data/expansions.json for the Expansions section (EXP-1..6) from the extract's expansion_guide.json
+    (tools/house_rules.py + tools/expansion_guide.py): house-rule tree, endings, roaming threats, per-expansion NPCs,
+    board regions and the drafted notes in content/expansions/ (EXP-6). Deck figures are not here: the app works them
+    out from data.json (formulas.js). Loaded when an expansion page opens (first load stays light, D-024)."""
+    g = load("expansion_guide.json")
+    sg = load("space_guide.json")
+    exps = {}
+    for eid in sorted(exp_ids):
+        x = g["expansions"].get(eid, {})
+        exps[eid] = {"npcs": x.get("npcs", []), "rules": x.get("rules", []), "endings": x.get("endings", []),
+                     "threats": x.get("threats", []),
+                     "regions": [r["label"] for r in sg["regions"] if r["exp"] == eid and r["id"] != "TERRAIN"],
+                     "note": md_blocks(EXP_NOTES / f"{eid}.md")}
+    orphans = sorted(f.stem for f in EXP_NOTES.glob("*.md") if f.stem not in exps)
+    if orphans:
+        sys.exit("expansion notes with no expansion: " + ", ".join(orphans))
+    unknown = sorted({k for k in g["expansions"] if k not in exps})
+    if unknown:
+        sys.exit("expansion_guide ids the app does not know: " + ", ".join(unknown))
+    out = {"rules": g["rules"], "endings": g["endings"], "threats": g["threats"], "roll1": g["roll1"], "exps": exps,
+           "ev": "expansion_guide.json (tools/expansion_guide.py), house_rules.json (tools/house_rules.py)"}
+    OUT_EXPS.write_text(json.dumps(out, ensure_ascii=False, sort_keys=True, separators=(",", ":")), encoding="utf-8")
+    print(f"expansions.json: {len(exps)} expansions, {sum(1 for x in exps.values() if x['note'])} notes, "
+          f"{len(g['rules'])} house rules, {len(g['endings'])} endings, {OUT_EXPS.stat().st_size // 1024} KB")
 
 
 def note_slug(key):

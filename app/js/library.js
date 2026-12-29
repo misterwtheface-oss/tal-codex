@@ -1,6 +1,6 @@
 // library.js — card library (IDX-2), card page (IDX-3), the one card row (IDX-4), lazy pictures (IDX-5).
 // Card pieces (frames, backs, emblems, stat badges) and their code sources: DESIGN.md § Card pieces.
-import { cardClass } from "./formulas.js?v=cde3f068";
+import { cardClass } from "./formulas.js?v=98dcedb9";
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const $ = (id) => document.getElementById(id);

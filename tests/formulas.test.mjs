@@ -187,3 +187,38 @@ console.log(`formulas: all checks pass (base Adventure ${enemies}/106 enemies)`)
   assert.equal(board.modifiers.find((m) => m.n === "Night of the Pumpkin King").effect, "Fields draw 3 (challenge: 4).");
   assert.ok(S["OUTER/Tavern"].table.filter((r) => /destination not decoded/.test(r.text)).length === 2);
 }
+
+// ---- Expansions (EXP-1..5): data/expansions.json from the extract (house_rules.py, expansion_guide.py).
+{
+  const f = await import("../app/js/formulas.js");
+  const ex = JSON.parse(readFileSync(new URL("../data/expansions.json", import.meta.url), "utf8"));
+  const bm = data.expansions.find((e) => e.id === "bloodmoon");
+  // EXP-1: Blood Moon adds Adventure 111 (short deck 107), Spells 10 (8), the Werewolf, 3 characters.
+  assert.equal(deckSize(f.expFile(data, bm, {}).ADVENTURE), 111);
+  assert.equal(deckSize(f.expFile(data, bm, { bloodMoonShort: true }).ADVENTURE), 107);
+  assert.equal(deckSize(f.expFile(data, bm, {}).SPELLS), 10);
+  assert.equal(deckSize(f.expFile(data, bm, { bloodMoonShort: true }).SPELLS), 8);
+  assert.ok(ex.exps.bloodmoon.npcs.includes("Werewolf"));
+  assert.equal(data.characters.filter((c) => c.exp === bm.num).length, 3);
+  // EXP-2: every Adventure-adding expansion on -> 703 cards, base 15%.
+  const all = { expansions: Object.fromEntries(data.expansions.map((e) => [e.id, true])), challenge: {} };
+  const im = f.sharedImpact(data, all, buildDecks(data, all));
+  assert.equal(im.N, 703);
+  assert.equal(Math.round(im.baseShare * 100), 15);
+  // EXP-3: Reaper + Werewolf at 4 players -> 52% per round; EXP-4 One Talisman -> Talisman deck 1.
+  assert.equal(Math.round(f.roll1Chance(4) * 100), 52);
+  assert.equal(f.talismanSize(base, { oneTalisman: true }), 1);
+  assert.equal(f.talismanSize(base, { bloodbath: true }), 1);
+  assert.equal(f.talismanSize(base, {}), 4);
+  // EXP-4: the Dragon group holds Tower 0x12 / Realm 0x13 / Random 0x14 (code ids from the rule factory).
+  const R = Object.fromEntries(ex.rules.map((r) => [r.id, r]));
+  assert.deepEqual([0x12, 0x13, 0x14].map((i) => [R[i].name, R[i].exp]),
+    [["Dragon Tower", "dragon"], ["Dragon Realm", "dragon"], ["Random Inner Region", "dragon"]]);
+  assert.equal(R[0x20].name, "No Werewolf"); // the short-deck rule is the No Werewolf option
+  assert.ok(R[0x08].models && R[0x07].models);
+  // EXP-5: Horrible Black Void present; The Eternal Conflict's expansion unknown.
+  assert.ok(ex.endings.find((x) => x.name === "Horrible Black Void"));
+  assert.equal(ex.endings.find((x) => x.name === "The Eternal Conflict").src, "unknown");
+  // EXP-6: drafted notes present.
+  assert.ok(ex.exps.reaper.note && ex.exps.dragon.note);
+}

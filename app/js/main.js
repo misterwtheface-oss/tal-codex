@@ -1,12 +1,13 @@
 // main.js — screens: deck overview, deck detail, setup (DECK-1..3, SET-1..3 first pass). Maths: formulas.js only.
 // Board section: board.js (SPC-1..7).
 // Card library, card page and the shared card row: library.js (IDX-2..5).
-import { buildDecks, deckSize, deckMetrics, fighter, kingMetrics, DRAGON_DECKS } from "./formulas.js?v=cde3f068";
+import { buildDecks, deckSize, deckMetrics, fighter, kingMetrics, talismanSize, DRAGON_DECKS } from "./formulas.js?v=98dcedb9";
 import { fields, barMax, rows, fightNote, armourNote, kingLabel, kingPage, drawnBy, kingRow, innerRow, houseRows,
-  onSetupRow, row, tradeNote } from "./deckextra.js?v=e8752790";
-import { initLibrary, libraryRoute, cardRow, lazy, deckName, loadText } from "./library.js?v=5074f269";
+  onSetupRow, row, tradeNote } from "./deckextra.js?v=85de8058";
+import { initLibrary, libraryRoute, cardRow, lazy, deckName, loadText } from "./library.js?v=0a83c608";
 import { charRoute, initCharacters } from "./characters.js?v=12027fee";
-import { boardRoute, initBoard, loadBoard } from "./board.js?v=d727eacf";
+import { expsRoute, summaryCard, loadExps } from "./exps.js?v=8f4c6b73";
+import { boardRoute, initBoard, loadBoard } from "./board.js?v=eff0327f";
 
 const KEY = "talcodex.setup.v1";
 const $ = (id) => document.getElementById(id);
@@ -14,6 +15,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 
 
 let data, setup, decks;
+let expsReady = false;
 
 function loadSetup() {
   try {
@@ -54,7 +56,8 @@ function renderMain() {
       </button>`).join("")}
     <h2 class="sec-title">Other decks</h2>
     <div class="other">${others.map((s) =>
-      `<button class="btn" type="button" data-deck="${s}">${esc(deckName(s))}<span>${deckSize(decks[s])}</span></button>`).join("")}</div>`;
+      `<button class="btn" type="button" data-deck="${s}">${esc(deckName(s))}<span>${s === "TALISMAN" ? talismanSize(decks, setup)
+        : deckSize(decks[s])}</span></button>`).join("")}</div>`;
   window.scrollTo(0, keep); // A-no-scroll-reset
 }
 
@@ -92,6 +95,8 @@ function renderDeck(sec) {
     ${m.strEnemy ? `<h3 class="sec-title">Strength enemies (${m.strEnemy} cards)</h3><div class="rows">${spread(m.strSpread, "harm")}</div>` : ""}
     ${m.crEnemy ? `<h3 class="sec-title">Craft enemies (${m.crEnemy} cards)</h3><div class="rows">${spread(m.crSpread, "craft")}</div>` : ""}
     ${tradeNote(setup, m)}` : ""}
+    ${sec === "TALISMAN" && talismanSize(decks, setup) < m.N ? `<p class="note">One Talisman is on: the deck holds 1 of
+      these cards (from the option's text; which one is not traced).</p>` : ""}
     ${drawnBy(data.triggers[sec])}
     <h3 class="sec-title">Kinds</h3>
     <div class="rows">${kinds.map(([k, n]) => row(k, n, kmax, n)).join("")}</div>
@@ -103,6 +108,8 @@ function renderDeck(sec) {
 }
 
 function renderSetup() {
+  // the summary's roaming threats come from expansions.json: draw again once it has loaded (only the first time)
+  if (!expsReady) loadExps().then(() => { if (!expsReady) { expsReady = true; if (location.hash === "#/setup") keepScroll(renderSetup); } });
   const ch = character();
   $("layer-title").textContent = "Change setup";
   $("layer-body").innerHTML = `
@@ -111,16 +118,18 @@ function renderSetup() {
         `<option value="${c.id}"${c.id === ch.id ? " selected" : ""}>${esc(c.name)}</option>`).join("")}</select>
       <div class="stats">Strength ${ch.s} · Craft ${ch.c} · Life ${ch.l} · Fate ${ch.f} · ${esc(ch.align)} · starts at ${esc(ch.start)}${ch.items.length ? ` with ${ch.items.map((i) => esc(data.cards[i].name)).join(", ")}` : ""}${ch.twoStrDice ? " · two battle dice, keeps the higher" : ""}</div>
     </label>
+    ${summaryCard(data, setup)}
+    <p><a class="btn" href="#/exps">Browse expansions</a></p>
     <h3 class="sec-title">Manage expansions</h3>
     ${data.expansions.map((e) => {
       const isOn = !!setup.expansions[e.id];
       const lock = e.id === "base";
-      let html = `<div class="exp"><label for="x-${e.id}">${esc(e.name)}</label>
+      let html = `<div class="exp"><label for="x-${e.id}">${esc(e.name)}</label><a class="exp-about" href="#/exp/${e.id}">View</a>
         <input class="switch" type="checkbox" id="x-${e.id}" data-exp="${e.id}"${isOn ? " checked" : ""}${lock ? " disabled" : ""}></div>`;
       if (isOn && e.challenge) html += `<div class="exp sub"><label for="c-${e.id}">Challenge deck</label>
         <input class="switch" type="checkbox" id="c-${e.id}" data-ch="${e.id}"${setup.challenge[e.id] ? " checked" : ""}></div>`;
       if (isOn && e.id === "dragon") html += kingRow(setup) + innerRow(setup);
-      if (isOn && e.short) html += `<div class="exp sub"><label for="bm-short">Short deck (house rule)</label>
+      if (isOn && e.short) html += `<div class="exp sub"><label for="bm-short">No Werewolf (short deck)</label>
         <input class="switch" type="checkbox" id="bm-short"${setup.bloodMoonShort ? " checked" : ""}></div>`;
       return html;
     }).join("")}
@@ -133,11 +142,11 @@ function onSetupChange(ev) {
   else if (t.dataset.exp) setup.expansions[t.dataset.exp] = t.checked;
   else if (t.dataset.ch) setup.challenge[t.dataset.ch] = t.checked;
   else if (t.id === "bm-short") setup.bloodMoonShort = t.checked;
+  else if (t.id === "pick-players") setup.players = Number(t.value);
   else if (!onSetupRow(t, setup)) return;
   save();
-  const keep = $("layer-body").scrollTop;
-  renderSetup();
-  $("layer-body").scrollTop = keep; // A-no-scroll-reset
+  // the players picker also sits on the Expansions page: redraw whichever screen holds it
+  keepScroll(location.hash === "#/setup" ? renderSetup : () => expsRoute(location.hash, $("layer-title"), $("layer-body"), expCtx));
   renderMain();
 }
 
@@ -146,6 +155,16 @@ const charHooks = {
   current: () => setup.character,
   pick: (id) => { setup.character = id; save(); renderMain(); },
 };
+
+// Re-render a layer without moving its scroll (A-no-scroll-reset).
+function keepScroll(fn) {
+  const keep = $("layer-body").scrollTop;
+  fn();
+  $("layer-body").scrollTop = keep;
+}
+
+// Expansions screens (exps.js): the deck data and the setup.
+const expCtx = { data: () => data, setup: () => setup };
 
 // Board screens (board.js): the setup and its character with starting items.
 const boardCtx = { setup: () => setup, fighter: () => fighter(character(), data.cards) };
@@ -161,6 +180,7 @@ function route() {
   lastHash = h;
   if (charRoute(h, $("layer-title"), $("layer-body"), charHooks)) layer.hidden = false;
   else if (boardRoute(h, $("layer-title"), $("layer-body"), boardCtx)) layer.hidden = false;
+  else if (expsRoute(h, $("layer-title"), $("layer-body"), expCtx)) layer.hidden = false;
   else if (h === "#/setup") { renderSetup(); layer.hidden = false; }
   else if (h.startsWith("#/deck/")) { renderDeck(decodeURIComponent(h.slice(7))); layer.hidden = false; }
   else if (libraryRoute(h)) layer.hidden = false;
@@ -189,6 +209,6 @@ async function start() {
   window.addEventListener("hashchange", route);
   route();
   // Card text is not in the first load (data.json); fetch it once the screen is up so it is cached for offline use.
-  setTimeout(() => { loadText(); loadBoard(); }, 2500);
+  setTimeout(() => { loadText(); loadBoard(); loadExps(); }, 2500);
 }
 start();

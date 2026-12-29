@@ -1,6 +1,6 @@
 // deckextra.js — deck screen refinements (F1 refinement queue): which fields show, how bars scale, the Dragon King deck,
 // what draws each deck, and the setup rows for the Dragon King and trophy trade. Maths stays in formulas.js (P8).
-import { DRAGON_DECKS, TRADE_DEFAULT, TRADE_MIN, TRADE_MAX, tradeCost, armourSave } from "./formulas.js?v=cde3f068";
+import { DRAGON_DECKS, TRADE_DEFAULT, TRADE_MIN, TRADE_MAX, tradeCost, armourSave } from "./formulas.js?v=98dcedb9";
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 export const pct = (p) => (p >= 0.995 ? "100%" : p > 0 && p < 0.005 ? "<1%" : Math.round(p * 100) + "%");
@@ -110,11 +110,16 @@ export function houseRows(setup) {
     .map((n) => `<option value="${n}"${n === v ? " selected" : ""}>${n}${n === TRADE_DEFAULT ? " (standard)" : ""}</option>`).join("");
   return `<h3 class="sec-title">House rules</h3>
     <label class="field"><span>Strength trophies for +1 Strength</span><select id="trade-s">${opts(tradeCost(setup, "s"))}</select></label>
-    <label class="field"><span>Craft trophies for +1 Craft</span><select id="trade-c">${opts(tradeCost(setup, "c"))}</select></label>`;
+    <label class="field"><span>Craft trophies for +1 Craft</span><select id="trade-c">${opts(tradeCost(setup, "c"))}</select></label>
+    <div class="exp"><label for="hr-onetal">One Talisman</label><input class="switch" type="checkbox" id="hr-onetal"${setup.oneTalisman ? " checked" : ""}></div>
+    <div class="exp"><label for="hr-bloodbath">Talisman Bloodbath</label><input class="switch" type="checkbox" id="hr-bloodbath"${setup.bloodbath ? " checked" : ""}></div>
+    <p><a class="btn" href="#/rules">Browse all house rules</a></p>`;
 }
 export function onSetupRow(t, setup) {
   if (t.id === "pick-king") setup.dragonKing = t.value;
   else if (t.id === "pick-inner") setup.innerBoard = t.value;
+  else if (t.id === "hr-onetal") setup.oneTalisman = t.checked;
+  else if (t.id === "hr-bloodbath") setup.bloodbath = t.checked;
   else if (t.id === "trade-s" || t.id === "trade-c") (setup.trade ||= {})[t.id.slice(-1)] = Number(t.value);
   else return false;
   return true;

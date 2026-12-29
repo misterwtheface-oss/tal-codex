@@ -153,6 +153,14 @@ select option { background: var(--lacquer); color: var(--ink); }
 .rows.tbl { grid-template-columns: minmax(0, 1fr) minmax(0, 4.5em) 3.2em; }
 .rows.tbl .lab { white-space: normal; color: var(--ink); }
 .strat { margin-top: 16px; }
+.exp-about { font-size: 13px; color: var(--gold); margin-right: 4px; }
+.sum { padding: 8px 10px; margin-bottom: 10px; }
+.sum h3 { font-size: 15px; color: var(--gold); margin-bottom: 4px; }
+.sum .exp.sub { padding-left: 0; border: 0; }
+.rule-desc { white-space: normal; display: block; }
+.rule-grp { font-size: 12px; color: var(--gold-line); text-transform: uppercase; letter-spacing: .06em; padding: 10px 4px 2px; }
+.fit-row a, .exp-about { color: var(--gold); }
+a.btn { display: inline-block; text-decoration: none; }
 .strat > summary { font-size: 14px; color: var(--gold); padding: 6px 0; }
 details summary { cursor: pointer; color: var(--dim); font-size: 13px; padding: 3px 0; }
 select.inline { width: auto; flex: none; padding: 4px 26px 4px 6px; font-size: 14px; }
