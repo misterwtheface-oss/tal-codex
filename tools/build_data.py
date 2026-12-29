@@ -8,6 +8,7 @@ keeps its evidence (`ev`). Nothing from `_tal_extract/code` ships (P2). Determin
 """
 import glob
 import json
+import re
 import pathlib
 import sys
 
@@ -32,6 +33,9 @@ def main():
     decks = load("decks.json")  # data_parse.py skips '#' lines (short decks), checked against deck_rules counts
     cards = {c["id"]: c for c in load("cards.json")}
     chars = load("characters.json")["characters"]
+    objects = {o["id"]: o for o in load("objects.json")["objects"]}  # DAT-5 bonuses (32_objects.md)
+    starting = load("starting_items.json")["items"]  # Ability_Starting* -> card (tools/starting_items.py)
+    triggers = load("deck_triggers.json")["decks"]  # what draws each deck (tools/deck_triggers.py)
     effects = {}
     for f in sorted(glob.glob(str(EXT / "card_effects" / "*.json"))):
         for r in json.loads(pathlib.Path(f).read_text(encoding="utf-8")):
@@ -64,6 +68,9 @@ def main():
                 for ids in decks[e[k]].values():
                     used |= set(ids)
 
+    # Starting items are cards too (their bonuses feed the fight odds).
+    used |= {r["card"] for r in starting.values()}
+
     # Base game counts (DAT-2 acceptance): a mismatch stops the build.
     base = files["basedeck"]
     want = {"ADVENTURE": 106, "SPELLS": 24, "PURCHASE": 28, "TALISMAN": 4}
@@ -78,11 +85,29 @@ def main():
                "ev": c.get("evidence", "")}
         if "enemy" in c:
             en = c["enemy"]
-            rec["enemy"] = {"s": en["strength"], "c": en["craft"], "type": en["type"]}
-            if not en["strength"] and not en["craft"]:
-                rec["enemy"]["inPlay"] = True  # stats set in play (DAT-3 flag)
+            rec["enemy"] = e = {"s": en["strength"], "c": en["craft"], "type": en["type"]}
+            if en.get("fought") is False:
+                e["noFight"] = True  # never fought (Ganymai: AncientBeast defaults, cards.json note)
+            elif en.get("statsFlag") or (not en["strength"] and not en["craft"]):
+                e["inPlay"] = True  # stats set in play (DAT-3 flag; cards.json statsFlag / statsInPlay)
+            elif en.get("statsInPlay"):
+                e["vary"] = True  # printed number, changed in play (cards.json statsInPlay)
+            if en.get("lives"):
+                e["lives"] = en["lives"]
         elif c.get("kind") is None:
-            rec["noNumbers"] = True  # Ancient Beasts: numbers not in code (DQ-4, chunk E2)
+            rec["noNumbers"] = True  # no numbers in code (DQ-4)
+        o = objects.get(cid)
+        if o:  # item bonuses (DAT-5): numbers only when unconditional; conditional rows flagged
+            num = lambda v: v if isinstance(v, int) else None
+            item = {"k": o["kind"], "s": num(o["strengthBonus"]), "c": num(o["craftBonus"])}
+            if o["strengthBonus"] == "conditional" or o["craftBonus"] == "conditional" or any(
+                    b.get("condition") for b in o["bonuses"]):
+                item["cond"] = True
+            t = o.get("armourThreshold")
+            if isinstance(t, int) and 0 < t < 7:  # 7 = no save by roll, 0 = custom rule (32_objects.md)
+                item["save"] = t
+            item["ev"] = (o["evidence"] or [""])[0]
+            rec["item"] = item
         r = effects.get(cid)
         if r:
             rec["fx"] = {
@@ -98,24 +123,35 @@ def main():
     for c in chars:
         if c["kind"] != "selectable":
             continue
-        ab = c["evidence"].get("ctorAbilities", [])
+        ab = [re.split(r"[ (]", a)[0] for a in c["evidence"].get("ctorAbilities", [])]
         characters.append({
             "id": c["id"], "name": c["name"], "exp": c.get("expansionId"), "expName": c.get("expansion"),
             "align": c["alignment"], "start": c["start"],
             "s": c["strength"], "c": c["craft"], "l": c["life"], "f": c["fate"], "g": c["gold"],
             "twoStrDice": "Ability_TwoStrengthBattleDie" in ab,
+            "twoWeapons": "Ability_TwoStrengthWeapons" in ab,
+            "items": [starting[a]["card"] for a in ab if a in starting],
             "ev": c["evidence"]["factory"],
         })
     characters.sort(key=lambda x: x["name"])
 
+    names = {cid: (cards[cid].get("name") or cid) for cid in cards}
+    trig = {sec: {"spaces": t["spaces"], "cards": sorted({names.get(i, i) for i in t["cards"]}), "other": t["other"]}
+            for sec, t in triggers.items()}
+
     data = {
         "expansions": expansions,
+        "triggers": trig,
+        "dragonKing": {"decks": ["CADORUS", "GRILIPUS", "VARTHRAX"],
+                       "ev": "GameState::PopulateDragonLords @ 0x1da1ce4; GameState::GetDragonKingDeckID @ 0x1da637c"},
         "files": files,
         "encounter": ENCOUNTER,
         "cards": out_cards,
         "characters": characters,
         "ev": {"merge": "10_decks_and_draws.md § 1 Merging", "regionDecks": "10_decks_and_draws.md § 1 Region decks",
-               "battle": "30_battle.md § Attack score, § Dice", "effects": "card_effects/*.json (DAT-4)"},
+               "battle": "30_battle.md § Attack score, § Dice", "effects": "card_effects/*.json (DAT-4)",
+               "fate": "30_battle.md § Fate rerolls", "armour": "30_battle.md § Losing, armour, life loss",
+               "items": "objects.json (DAT-5), starting_items.json", "trade": "30_battle.md § Trophies and trading"},
     }
     OUT.parent.mkdir(exist_ok=True)
     OUT.write_text(json.dumps(data, ensure_ascii=False, sort_keys=True, separators=(",", ":")), encoding="utf-8")

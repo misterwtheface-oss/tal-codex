@@ -85,3 +85,4 @@ select { width: 100%; font: inherit; color: var(--ink); background: var(--panel)
 .tag.unknown { color: #d5d8de; background: #3a3d44; }
 .card-text { font-size: 13px; color: var(--dim); margin-top: 3px; }
 details summary { cursor: pointer; color: var(--dim); font-size: 13px; }
+select.inline { width: auto; flex: none; padding: 6px 8px; font-size: 14px; }

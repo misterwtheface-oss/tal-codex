@@ -1,7 +1,9 @@
 // node tests/formulas.test.mjs — acceptance checks for DAT-2, DECK-1, DECK-2 against the built data.
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
-import { buildDecks, deckSize, battleOdds, deckMetrics } from "../app/js/formulas.js";
+import { buildDecks, deckSize, battleOdds, deckMetrics, cardClass, fighter, kingMetrics, tradeCost, tradeGain,
+  DRAGON_DECKS } from "../app/js/formulas.js";
+import { barMax, fields } from "../app/js/deckextra.js";
 
 const data = JSON.parse(readFileSync(new URL("../data/data.json", import.meta.url), "utf8"));
 const only = (...ids) => ({ expansions: Object.fromEntries(ids.map((i) => [i, true])), challenge: {} });
@@ -31,5 +33,84 @@ const enemies = Object.entries(base.ADVENTURE).filter(([id]) => data.cards[id].e
 const m = deckMetrics(base.ADVENTURE, data.cards, null);
 near(m.p.enemy, enemies / 106);
 near(m.p.enemy + m.p.harm + m.p.gain + m.p.other + m.p.unknown, 1);
+
+// ---- F1 refinement queue (2026-12-29) ----
+const C = data.cards;
+const char = (id) => data.characters.find((c) => c.id === id);
+
+// SET-2: Warrior S4 C2 L5 F1, Neutral, Tavern, two battle dice keep-highest (Strength battles only).
+const w = char("warrior");
+assert.deepEqual([w.s, w.c, w.l, w.f, w.align, w.start, w.twoStrDice], [4, 2, 5, 1, "Neutral", "Tavern", true]);
+
+// SET-1 / DAT-2: turning an expansion on changes the counts; off again restores the base game.
+const hl = buildDecks(data, only("base", "highland"));
+assert.equal(deckSize(hl.ADVENTURE), 106 + 12);
+assert.ok(deckSize(hl.HIGHLAND) > 0);
+assert.equal(deckSize(buildDecks(data, { expansions: { base: true, highland: false }, challenge: {} }).ADVENTURE), 106);
+assert.equal(buildDecks(data, only("base")).HIGHLAND, undefined);
+
+// SET-3: challenge decks swap files (Frostmarch Adventure 84 -> 87); Blood Moon short deck drops 6 cards
+// (4 Adventure + 2 Spells, 10_decks_and_draws.md § 1 Short deck); trophy trade 7 by default, 4..12 by house rule.
+const fm = (ch) => deckSize(buildDecks(data, { expansions: { base: true, frostmarch: true }, challenge: { frostmarch: ch } }).ADVENTURE);
+assert.equal(fm(false), 106 + 84);
+assert.equal(fm(true), 106 + 87);
+const bmFull = buildDecks(data, only("base", "bloodmoon"));
+const drop = (deckSize(bmFull.ADVENTURE) + deckSize(bmFull.SPELLS)) - (deckSize(bm.ADVENTURE) + deckSize(bm.SPELLS));
+assert.equal(drop, 6);
+assert.equal(tradeCost({}), 7);
+assert.equal(tradeCost({ trade: { s: 5 } }), 5);
+assert.equal(tradeCost({ trade: { s: 13, c: 4 } }, "s"), 7);
+assert.equal(tradeCost({ trade: { s: 13, c: 4 } }, "c"), 4);
+assert.equal(tradeGain(15, 7), 2);
+
+// (1) One Dragon King deck per game: random = each of the three decks equally likely; a chosen king = his deck.
+const dr = buildDecks(data, only("base", "dragon"));
+DRAGON_DECKS.forEach((s) => assert.ok(deckSize(dr[s]) > 0, s));
+const kr = kingMetrics(dr, C, w, "random");
+const each = DRAGON_DECKS.map((s) => deckMetrics(dr[s], C, w));
+near(kr.p.enemy, each.reduce((a, m) => a + m.p.enemy, 0) / 3);
+near(kr.p.loseFight, each.reduce((a, m) => a + m.p.loseFight, 0) / 3);
+near(kingMetrics(dr, C, w, "VARTHRAX").p.enemy, each[2].p.enemy);
+assert.equal(kingMetrics(base, C, w), null);
+assert.ok(data.triggers.CADORUS.other.some((o) => /random/.test(o.text) && /PopulateDragonLords/.test(o.ev)));
+
+// (2) Armour / Weapon cards are items you pick up, with their bonuses (objects.json), not "Effect unknown".
+for (const id of ["ARMOUR", "HELMET", "SHIELD", "AXE", "SWORD"]) assert.equal(cardClass(C[id]), "gain", id);
+assert.deepEqual([C.ARMOUR.item.save, C.SHIELD.item.save, C.HELMET.item.save, C.SWORD.item.s], [4, 5, 6, 1]);
+const baseNoChar = deckMetrics(base.ADVENTURE, C, null);
+assert.equal(baseNoChar.unknown, 0); // the 6 Armour / Weapon cards were the base deck's only unknowns
+
+// (3) Bars: per field across decks; with one deck the rows share that deck's largest row (never all full).
+const two = [deckMetrics(base.ADVENTURE, C, w), deckMetrics(hl.HIGHLAND, C, w)];
+const f2 = fields(two, w), mx2 = barMax(two, f2);
+f2.forEach((x) => near(mx2[x.k], Math.max(two[0].p[x.k], two[1].p[x.k])));
+const f1 = fields([two[0]], w), mx1 = barMax([two[0]], f1);
+const top = Math.max(...f1.map((x) => two[0].p[x.k]));
+f1.forEach((x) => near(mx1[x.k], top));
+assert.ok(f1.some((x) => two[0].p[x.k] < top));
+
+// (4) Fight odds: one Fate reroll of the lowest die after a loss (30_battle.md § Fate rerolls).
+near(battleOdds(4, 4, 1, true).lose, 55 / 216);   // = sum (e-1)^2 / 216
+near(battleOdds(4, 4, 2, true).lose, 225 / 1296); // two dice keep higher + reroll: sum (e-1)^3 / 6^4
+assert.ok(battleOdds(4, 6, 1, true).lose < battleOdds(4, 6, 1).lose);
+// Starting items (starting_items.json + objects.json): Knight Sword (+1) and Armour (4+); Warrior none.
+const kn = fighter(char("knight"), C);
+assert.deepEqual([kn.sBonus, kn.s, kn.save], [1, char("knight").s + 1, 4]);
+assert.deepEqual([fighter(w, C).sBonus, fighter(w, C).save], [0, 0]);
+assert.equal(fighter(char("barbarian"), C).sBonus, 2); // Greatsword +2
+const mw = deckMetrics(base.ADVENTURE, C, w);
+assert.ok(mw.loseFightFate < mw.loseFight && mw.loseLife === mw.loseFightFate); // Warrior: Fate 1, no armour
+const mk = deckMetrics(base.ADVENTURE, C, char("knight"));
+near(mk.loseLife, mk.loseFightFate * 0.5); // Armour saves on 4+: half the losses
+// Enemies with stats set in play are flagged and counted, never dropped (Doppelganger in the base deck).
+assert.ok(C.DOPPELGANGER.enemy.inPlay && mw.inPlayEnemy >= 1);
+near(mw.p.enemy, enemies / 106);
+assert.ok(C.GANYMAI.enemy.noFight && C.KALLIND.enemy.vary && C.DEMIOS.enemy.s === 9);
+
+// (5) Decks tied to what draws them (deck_triggers.json).
+assert.ok(data.triggers.NETHER.other.length >= 1);
+assert.ok(data.triggers.WOODLAND.spaces.includes("Glade"));
+assert.ok(data.triggers.SPIRIT.cards.includes("Medium"));
+assert.ok(data.triggers.HARBINGER.cards.length > 0);
 
 console.log(`formulas: all checks pass (base Adventure ${enemies}/106 enemies)`);
