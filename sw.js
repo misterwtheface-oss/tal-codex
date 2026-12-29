@@ -3,7 +3,7 @@
   Navigations and data/data.json are network-first (fresh online, cached offline); stamped js/css (?v=) are
   cache-first. BUILD is stamped by ../tools/app/stamp_cache.py, so each deploy replaces the shell cache.
 */
-const BUILD = "40d07949";
+const BUILD = "94d15704";
 const SHELL = `tal-shell-${BUILD}`;
 
 self.addEventListener("install", () => self.skipWaiting());
