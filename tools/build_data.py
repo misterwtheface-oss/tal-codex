@@ -1,0 +1,127 @@
+"""build_data.py — Talisman Codex data build (DAT-1, D-006).
+
+Reads the `_tal_extract` tables and writes `data/data.json` for the app. It only trims, joins and renames: every game
+rule lives in the extract (deck merge rule: `_tal_extract/code/procedural/10_decks_and_draws.md` § 1), every number
+keeps its evidence (`ev`). Nothing from `_tal_extract/code` ships (P2). Deterministic: sorted keys, no timestamps.
+
+    python tools/build_data.py
+"""
+import glob
+import json
+import pathlib
+import sys
+
+APP = pathlib.Path(__file__).resolve().parent.parent
+EXT = APP.parent / "_tal_extract" / "data"
+OUT = APP / "data" / "data.json"
+
+# Expansion display names: from characters.json `expansion` where a character carries it; the two without a
+# character (Nether Realm, Deep Realms) are named from their deck files.
+NAME_FALLBACK = {"netherrealm": "The Nether Realm", "deeprealms": "The Deep Realms"}
+
+# Sections met on a board space (GameState::GetDeckFromBoardPosition, 10_decks_and_draws.md § 1 Region decks).
+ENCOUNTER = ["ADVENTURE", "DUNGEON", "HIGHLAND", "CITY", "WOODLAND", "BRIDGE", "TUNNEL", "GRILIPUS", "VARTHRAX", "CADORUS"]
+
+
+def load(name):
+    return json.loads((EXT / name).read_text(encoding="utf-8"))
+
+
+def main():
+    rules = load("deck_rules.json")
+    decks = load("decks.json")  # data_parse.py skips '#' lines (short decks), checked against deck_rules counts
+    cards = {c["id"]: c for c in load("cards.json")}
+    chars = load("characters.json")["characters"]
+    effects = {}
+    for f in sorted(glob.glob(str(EXT / "card_effects" / "*.json"))):
+        for r in json.loads(pathlib.Path(f).read_text(encoding="utf-8")):
+            effects[r["id"]] = r
+
+    exp_names = {c["expansionId"]: c["expansion"] for c in chars if c.get("expansionId") is not None}
+    expansions = []
+    for sid, e in sorted(rules["expansions"].items(), key=lambda kv: int(kv[0])):
+        eid = int(sid)
+        rec = {
+            "id": e["name"],
+            "num": eid,
+            "name": exp_names.get(eid) or NAME_FALLBACK[e["name"]],
+            "normal": e["normal"],
+            "ev": rules["build"]["function"],
+        }
+        if e["challenge"] != e["normal"]:
+            rec["challenge"] = e["challenge"]
+        if "short_rule_0x20" in e:
+            rec["short"] = e["short_rule_0x20"]
+            rec["challengeShort"] = e["challenge_short_rule_0x20"]
+        expansions.append(rec)
+
+    used = set()
+    files = {}
+    for e in expansions:
+        for k in ("normal", "challenge", "short", "challengeShort"):
+            if k in e:
+                files[e[k]] = {sec: dict(sorted(ids.items())) for sec, ids in decks[e[k]].items() if ids}
+                for ids in decks[e[k]].values():
+                    used |= set(ids)
+
+    # Base game counts (DAT-2 acceptance): a mismatch stops the build.
+    base = files["basedeck"]
+    want = {"ADVENTURE": 106, "SPELLS": 24, "PURCHASE": 28, "TALISMAN": 4}
+    got = {s: sum(base.get(s, {}).values()) for s in want}
+    if got != want:
+        sys.exit(f"base deck counts {got} != {want} (DAT-2)")
+
+    out_cards = {}
+    for cid in sorted(used):
+        c = cards[cid]
+        rec = {"name": c.get("name") or cid, "kind": c.get("kind") or "Unknown", "text": c.get("text", ""),
+               "ev": c.get("evidence", "")}
+        if "enemy" in c:
+            en = c["enemy"]
+            rec["enemy"] = {"s": en["strength"], "c": en["craft"], "type": en["type"]}
+            if not en["strength"] and not en["craft"]:
+                rec["enemy"]["inPlay"] = True  # stats set in play (DAT-3 flag)
+        elif c.get("kind") is None:
+            rec["noNumbers"] = True  # Ancient Beasts: numbers not in code (DQ-4, chunk E2)
+        r = effects.get(cid)
+        if r:
+            rec["fx"] = {
+                "unknown": bool(r.get("unknown")),
+                "out": [[o.get("roll"), [[x["effect"], x.get("amount"), x.get("who", "self")] for x in o["effects"]]]
+                        for o in r.get("outcomes", [])],
+                "cond": r.get("conditions", []),
+                "ev": r.get("ev", []),
+            }
+        out_cards[cid] = rec
+
+    characters = []
+    for c in chars:
+        if c["kind"] != "selectable":
+            continue
+        ab = c["evidence"].get("ctorAbilities", [])
+        characters.append({
+            "id": c["id"], "name": c["name"], "exp": c.get("expansionId"), "expName": c.get("expansion"),
+            "align": c["alignment"], "start": c["start"],
+            "s": c["strength"], "c": c["craft"], "l": c["life"], "f": c["fate"], "g": c["gold"],
+            "twoStrDice": "Ability_TwoStrengthBattleDie" in ab,
+            "ev": c["evidence"]["factory"],
+        })
+    characters.sort(key=lambda x: x["name"])
+
+    data = {
+        "expansions": expansions,
+        "files": files,
+        "encounter": ENCOUNTER,
+        "cards": out_cards,
+        "characters": characters,
+        "ev": {"merge": "10_decks_and_draws.md § 1 Merging", "regionDecks": "10_decks_and_draws.md § 1 Region decks",
+               "battle": "30_battle.md § Attack score, § Dice", "effects": "card_effects/*.json (DAT-4)"},
+    }
+    OUT.parent.mkdir(exist_ok=True)
+    OUT.write_text(json.dumps(data, ensure_ascii=False, sort_keys=True, separators=(",", ":")), encoding="utf-8")
+    print(f"data.json: {len(expansions)} expansions, {len(files)} deck files, {len(out_cards)} cards, "
+          f"{len(characters)} characters, {OUT.stat().st_size // 1024} KB")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,8 @@
+#!/bin/sh
+# Cache-bust stamp (rule A-cache-bust): re-stamp ?v= tokens in index.html and the ES-module imports, plus sw.js BUILD,
+# and stage what changed. Shared stamper: ../tools/app/stamp_cache.py. Never commit with --no-verify.
+S="$(git rev-parse --show-toplevel)/../tools/app/stamp_cache.py"
+[ -f "$S" ] || { echo "pre-commit: $S not found (A-cache-bust)"; exit 1; }
+python "$S" . --git-add || { echo "pre-commit: stamp_cache failed"; exit 1; }
+node tests/formulas.test.mjs || { echo "pre-commit: formula tests failed"; exit 1; }
+exit 0
