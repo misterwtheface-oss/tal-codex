@@ -66,7 +66,7 @@ button { font: inherit; color: inherit; }
 .top h1 { font-size: 18px; color: var(--parch-ink); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   padding-top: 1px; }
 .top { border-bottom: 1px solid var(--gold-line); }
-.top-acts { display: flex; gap: 4px; padding: 6px 8px; max-width: 720px; margin: 0 auto; }
+.top-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 6px 8px; max-width: 720px; margin: 0 auto; }
 .top-acts .btn { flex: 1 1 auto; min-width: 0; padding: 0 4px; font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
 @media (min-width: 560px) {
   .top-acts { justify-content: center; }
@@ -149,6 +149,11 @@ select option { background: var(--lacquer); color: var(--ink); }
 .tag.harm { color: #f0b3a5; background: #4a2219; }
 .tag.gain { color: #bfe0bc; background: #213a20; }
 .tag.unknown { color: #d5d8de; background: #3a3d44; }
+/* Roll tables (board.js): the label holds roll + result, so it takes the room and may wrap. */
+.rows.tbl { grid-template-columns: minmax(0, 1fr) minmax(0, 4.5em) 3.2em; }
+.rows.tbl .lab { white-space: normal; color: var(--ink); }
+.strat { margin-top: 16px; }
+.strat > summary { font-size: 14px; color: var(--gold); padding: 6px 0; }
 details summary { cursor: pointer; color: var(--dim); font-size: 13px; padding: 3px 0; }
 select.inline { width: auto; flex: none; padding: 4px 26px 4px 6px; font-size: 14px; }
 

@@ -156,3 +156,57 @@ export function tradeCost(setup, stat = "s") {
   return Number.isInteger(v) && v >= TRADE_MIN && v <= TRADE_MAX ? v : TRADE_DEFAULT;
 }
 export const tradeGain = (points, cost) => Math.floor(points / cost); // Player::TradeStrengthTrophies @ 0x1ce269c
+
+// Dice on board spaces (SPC-3, SPEC § 5 rule 12). Tables, test kinds and which characters roll fewer dice come from
+// the extract (space_guide.json, tools/space_guide.py); only the counting lives here.
+// diceDist(n): ways to roll each total with n d6 (index = total), and the number of outcomes.
+export function diceDist(n) {
+  let d = [1];
+  for (let k = 0; k < n; k++) {
+    const nx = new Array(d.length + 6).fill(0);
+    d.forEach((w, s) => { if (w) for (let f = 1; f <= 6; f++) nx[s + f] += w; });
+    d = nx;
+  }
+  return { d, tot: 6 ** n };
+}
+
+// Roll under a stat: Portal of Power 2d6 <= Strength or Craft (PortalOfPower::PassThePortalOfPower @ 0x1cbe9c4,
+// Board::CanMoveToPlainOfPeril @ 0x1baa7d0; 1 die with a 1-die ability); Glacier / Crossroads 2d6 below S + C.
+export function rollUnder(stat, dice = 2, lte = true) {
+  const { d, tot } = diceDist(dice);
+  return d.reduce((a, w, s) => a + ((lte ? s <= stat : s < stat) ? w : 0), 0) / tot;
+}
+
+// Stat-roll tables (Mines, Crypt and copies): result = max(floor, dice total - stat); rows carry [lo, hi] (hi null =
+// open). Returns one chance per row (Mines::Encounter @ 0x1e90350, Crypt::Encounter @ 0x1e8a24c, 20_board.md).
+export function statRollRows(rows, stat, dice = 3, floor = 0) {
+  const { d, tot } = diceDist(dice);
+  const p = rows.map(() => 0);
+  d.forEach((w, s) => {
+    if (!w) return;
+    const v = Math.max(floor, s - stat);
+    const i = rows.findIndex((r) => r.v && v >= r.v[0] && (r.v[1] === null || v <= r.v[1]));
+    if (i >= 0) p[i] += w / tot;
+  });
+  return p;
+}
+
+// A fixed fight on a space (Sentinel, Guard, Werewolf...): value = a number, "2d6" / "3d6" (enemy Strength rolled once,
+// each total weighted), or "yours" (the Snowbeast copies your Strength). stat "s|c" = the better of the two battles.
+// Uses battleOdds with the fighter's starting weapons, battle dice and one Fate reroll when the character has Fate.
+export function spaceFight(f, test) {
+  const fate = f.f > 0;
+  const one = (st, ev) => (st === "s" ? battleOdds(f.s, ev, f.twoStrDice ? 2 : 1, fate) : battleOdds(f.c, ev, 1, fate));
+  const at = (st) => {
+    const v = test.value;
+    if (v === "yours") return one(st, st === "s" ? f.s : f.c);
+    const m = /^(\d)d6$/.exec(String(v));
+    if (!m) return one(st, Number(v));
+    const { d, tot } = diceDist(Number(m[1]));
+    const r = { win: 0, lose: 0, tie: 0 };
+    d.forEach((w, s) => { if (w) { const o = one(st, s); for (const k in r) r[k] += (o[k] * w) / tot; } });
+    return r;
+  };
+  if (test.stat === "s|c") { const a = at("s"), b = at("c"); return a.win >= b.win ? a : b; }
+  return at(test.stat);
+}

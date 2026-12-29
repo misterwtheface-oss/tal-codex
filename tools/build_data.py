@@ -20,7 +20,9 @@ EXT = APP.parent / "_tal_extract" / "data"
 OUT = APP / "data" / "data.json"
 OUT_CHARS = APP / "data" / "characters.json"
 OUT_TEXT = APP / "data" / "cardtext.json"
+OUT_BOARD = APP / "data" / "board.json"
 DOSSIERS = APP / "content" / "dossiers"
+SPACE_NOTES = APP / "content" / "spaces"
 sys.path.insert(0, str(APP.parent / "tools" / "app"))
 
 # Expansion display names: from characters.json `expansion` where a character carries it; the two without a
@@ -229,6 +231,50 @@ def main():
           f"{len(characters)} characters, {OUT.stat().st_size // 1024} KB")
     print(f"cardtext.json: {len(text)} cards, {OUT_TEXT.stat().st_size // 1024} KB")
     print(f"characters.json: {len(characters)} characters, {n_doss} dossiers, {OUT_CHARS.stat().st_size // 1024} KB")
+    build_board(set(out_cards), {c["id"] for c in characters})
+
+
+def note_slug(key):
+    return re.sub(r"[^a-z0-9]+", "_", key.lower()).strip("_")
+
+
+def build_board(card_ids, char_ids):
+    """data/board.json for the Board section (SPC-1..7) from the extract's space_guide.json (tools/space_guide.py),
+    plus the drafted strategy notes in content/spaces/ (SPC-5). Loaded when the Board opens (first load stays light,
+    D-024). Every interaction keeps its src (code | card text) and evidence; links to cards / characters the app does
+    not carry are kept as plain names (counted, never dropped: P7). A note file that matches no space or region fails
+    the build (no silent orphan)."""
+    g = load("space_guide.json")
+    spaces, unlinked = {}, 0
+    for key, s in g["spaces"].items():
+        inter = []
+        for e in s["interactions"]:
+            kind, _, ref = e["ref"].partition(":")
+            ok = ref in (char_ids if kind == "char" else card_ids)
+            unlinked += not ok
+            inter.append({"n": e["name"], "g": e["group"], "src": e["src"], "ev": e["ev"], "how": e.get("how", ""),
+                          **({"to": ("#/char/" if kind == "char" else "#/card/") + ref} if ok else {})})
+        spaces[key] = {
+            "name": s["name"], "region": s["region"], "exp": s["exp"], "n": len(s["squares"]), "type": s["type"],
+            "draws": s["draws"], "deck": s["deck"], "line": s["line"], "dice": s["dice"],
+            "table": [{k: r[k] for k in ("roll", "text", "tone", "p", "v") if k in r} for r in s["table"]],
+            "cond": s["conditionsText"], "statRoll": s["statRoll"], "tests": s["tests"], "one": s["oneSpacePerTurn"],
+            "unknowns": s["unknowns"], "ev": s["ev"], "src": s["src"], "inter": inter,
+            "note": md_blocks(SPACE_NOTES / f"{note_slug(key)}.md"),
+        }
+    regions = [{**r, "note": md_blocks(SPACE_NOTES / f"region_{note_slug(r['id'])}.md")} for r in g["regions"]]
+    known = {note_slug(k) for k in spaces} | {"region_" + note_slug(r["id"]) for r in regions}
+    orphans = sorted(f.stem for f in SPACE_NOTES.glob("*.md") if f.stem not in known)
+    if orphans:
+        sys.exit("space notes with no space or region: " + ", ".join(orphans))
+    mods = [{"n": m["name"], "kind": m["kind"], "effect": m["effect"], "src": m["src"], "ev": m["ev"],
+             **({"to": "#/card/" + m["ref"][5:]} if m["ref"][5:] in card_ids else {})} for m in g["modifiers"]]
+    OUT_BOARD.write_text(json.dumps({"regions": regions, "spaces": spaces, "modifiers": mods,
+                                     "assumptions": g["assumptions"], "ev": "space_guide.json (tools/space_guide.py)"},
+                                    ensure_ascii=False, sort_keys=True, separators=(",", ":")), encoding="utf-8")
+    n_notes = sum(1 for s in spaces.values() if s["note"]) + sum(1 for r in regions if r["note"])
+    print(f"board.json: {len(regions)} regions, {len(spaces)} spaces, {n_notes} notes, {unlinked} unlinked refs, "
+          f"{OUT_BOARD.stat().st_size // 1024} KB")
 
 
 # Packet header line, e.g. "S4 C2 L5 F1 Gold 1 | Neutral | Start: Tavern | Spells at start: 0 | Move: 1 die | ..."
@@ -237,9 +283,14 @@ PACKET_HEAD = re.compile(r"^S(\d+) C(\d+) L(\d+) F(\d+) Gold (\d+) \| (\w+) \| S
 
 
 def dossier(cid):
-    """content/dossiers/<id>.md -> blocks [["h", text] | ["p", text] | ["ul", [items]]]; None when not written yet (CHR-2).
-    The title line ('# Name') is dropped: the page already shows the name. Plain text only; the app escapes it."""
-    f = DOSSIERS / f"{cid}.md"
+    """content/dossiers/<id>.md -> blocks (md_blocks); None when not written yet (CHR-2)."""
+    return md_blocks(DOSSIERS / f"{cid}.md")
+
+
+def md_blocks(f):
+    """Drafted text file -> blocks [["h", text] | ["p", text] | ["ul", [items]]]; None when the file does not exist.
+    The title line ('# Name') is dropped: the page already shows the name. Plain text only; the app escapes it.
+    Used for dossiers (CHR-2) and space / region strategy notes (SPC-5)."""
     if not f.exists():
         return None
     blocks = []

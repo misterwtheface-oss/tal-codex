@@ -58,7 +58,8 @@ function renderList(title, body) {
       </a></li>`).join("")}</ul>`;
 }
 
-function renderDossier(blocks) {
+// Drafted text blocks (md_blocks in build_data.py): dossiers here, strategy notes in board.js (G-consolidate).
+export function renderDossier(blocks) {
   return blocks.map(([k, v]) =>
     k === "h" ? `<h4>${esc(v)}</h4>`
     : k === "ul" ? `<ul>${v.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`

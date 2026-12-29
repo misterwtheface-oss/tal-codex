@@ -137,3 +137,53 @@ assert.ok(!("text" in C.OGRE) && /Ogre has decided/.test(ctext.OGRE[0]));
 assert.ok(statSync(new URL("../data/data.json", import.meta.url)).size < 700 * 1024, "data.json first load");
 
 console.log(`formulas: all checks pass (base Adventure ${enemies}/106 enemies)`);
+
+// ---- Board spaces (SPC-1..3, SPC-7): data/board.json from the extract's space_guide.json.
+{
+  const { diceDist, rollUnder, statRollRows, spaceFight } = await import("../app/js/formulas.js");
+  const { regionsFor } = await import("../app/js/board.js");
+  const board = JSON.parse(readFileSync(new URL("../data/board.json", import.meta.url), "utf8"));
+  const S = board.spaces;
+  assert.equal(diceDist(3).tot, 216);
+  // SPC-1: City off -> no City region; Cataclysm on -> its Forest (Blightwood table) replaces the base board.
+  const ids = (set) => regionsFor(board, { expansions: Object.fromEntries(set.map((i) => [i, true])) }).map((r) => r.id);
+  assert.ok(!ids(["base"]).includes("CITY"));
+  assert.ok(ids(["base", "city"]).includes("CITY"));
+  const cata = ids(["base", "cataclysm"]);
+  assert.ok(cata.includes("CATA_OUTER") && !cata.includes("OUTER"));
+  assert.ok(S["CATA_OUTER/Forest"].table.some((r) => /Blightwood/.test(r.text)));
+  assert.ok(!ids(["base", "deeprealms"]).includes("WRAITH_LORDS_DOMAIN")); // needs the Dungeon too
+  assert.ok(ids(["base", "deeprealms", "dungeon"]).includes("WRAITH_LORDS_DOMAIN"));
+  const tower = regionsFor(board, { expansions: { base: true, dragon: true }, innerBoard: "tower" }).map((r) => r.id);
+  assert.ok(tower.includes("DRAGON_TOWER") && !tower.includes("INNER"));
+  // SPC-2: Temple 72% good, 8% Talisman; Vampire's Tower loses 1, 1, 2, 2, 3, 3 lives.
+  const t = S["MIDDLE/Temple"].table;
+  const share = (rows) => rows.reduce((a, r) => a + r.p[0] / r.p[1], 0);
+  near(share(t.filter((r) => r.tone === "good")), 26 / 36);
+  near(share(t.filter((r) => /Talisman/.test(r.text))), 1 / 12);
+  assert.deepEqual(S["INNER/Vampire's Tower"].table.map((r) => [r.roll, r.text, r.p[0] / r.p[1]]),
+    [["1-2", "lose 1 life", 1 / 3], ["3-4", "lose 2 lives", 1 / 3], ["5-6", "lose 3 lives", 1 / 3]]);
+  // SPC-3: Portal 2d6 <= 8 = 72%; the Dwarf opens it by Craft with 1 die; Crypt at Strength 8 (3 dice) keeps you 38%.
+  near(rollUnder(8, 2), 26 / 36);
+  const portal = S["MIDDLE/Portal of Power"].tests[0];
+  assert.ok(portal.oneDie.c.includes("dwarf"));
+  near(rollUnder(6, 1), 1);
+  const crypt = statRollRows(S["INNER/Crypt"].table, 8, 3, 0);
+  near(crypt[0] + crypt[1], 81 / 216);
+  near(crypt.reduce((a, b) => a + b, 0), 1);
+  assert.ok(S["INNER/Mines"].statRoll.twoDiceChars.includes("dwarf"));
+  // Fights on spaces: Sentinel Strength 9; the Snowbeast copies your Strength (15/36 lose, one die, no Fate).
+  const sentinel = S["OUTER/Sentinel"].tests.find((x) => x.kind === "fight");
+  assert.equal(sentinel.value, 9);
+  near(spaceFight({ s: 4, c: 2, f: 0 }, { stat: "s", value: "yours" }).lose, 15 / 36);
+  const wolf = spaceFight({ s: 7, c: 2, f: 0 }, { stat: "s", value: "2d6" });
+  near(wolf.win + wolf.lose + wolf.tie, 1);
+  // SPC-4: Desert lists the Water Bottle from code and Genie (ability code: Desert::OnPlayerArrival).
+  const desert = S["MIDDLE/Desert"].inter;
+  assert.equal(desert.find((e) => e.n === "Water Bottle").src, "code");
+  assert.ok(desert.find((e) => e.n === "Genie"));
+  // SPC-5: drafted notes present; SPC-6: Pumpkin King modifier; SPC-7: Tavern 5-6 not decoded.
+  assert.ok(S["OUTER/Chapel"].note && board.regions.find((r) => r.id === "OUTER").note);
+  assert.equal(board.modifiers.find((m) => m.n === "Night of the Pumpkin King").effect, "Fields draw 3 (challenge: 4).");
+  assert.ok(S["OUTER/Tavern"].table.filter((r) => /destination not decoded/.test(r.text)).length === 2);
+}

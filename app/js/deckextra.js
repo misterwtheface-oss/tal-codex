@@ -1,6 +1,6 @@
 // deckextra.js — deck screen refinements (F1 refinement queue): which fields show, how bars scale, the Dragon King deck,
 // what draws each deck, and the setup rows for the Dragon King and trophy trade. Maths stays in formulas.js (P8).
-import { DRAGON_DECKS, TRADE_DEFAULT, TRADE_MIN, TRADE_MAX, tradeCost, armourSave } from "./formulas.js?v=f38c8532";
+import { DRAGON_DECKS, TRADE_DEFAULT, TRADE_MIN, TRADE_MAX, tradeCost, armourSave } from "./formulas.js?v=cde3f068";
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 export const pct = (p) => (p >= 0.995 ? "100%" : p > 0 && p < 0.005 ? "<1%" : Math.round(p * 100) + "%");
@@ -97,6 +97,14 @@ export function kingRow(setup) {
     ${DRAGON_DECKS.map((s) => `<option value="${s}"${k === s ? " selected" : ""}>${KING_NAMES[s]}</option>`).join("")}
     </select></div>`;
 }
+// Inner Region board under The Dragon's row (SPC-1): base Inner Region, Dragon Tower (house rule 0x12) or Dragon Realm
+// (0x13). Read only by the Board section (board.js).
+export function innerRow(setup) {
+  const v = setup.innerBoard || "crown";
+  const o = [["crown", "Inner Region (Crown of Command)"], ["tower", "Dragon Tower"], ["realm", "Dragon Realm"]];
+  return `<div class="exp sub"><label for="pick-inner">Inner board</label><select id="pick-inner" class="inline">
+    ${o.map(([k, l]) => `<option value="${k}"${v === k ? " selected" : ""}>${l}</option>`).join("")}</select></div>`;
+}
 export function houseRows(setup) {
   const opts = (v) => Array.from({ length: TRADE_MAX - TRADE_MIN + 1 }, (_, i) => i + TRADE_MIN)
     .map((n) => `<option value="${n}"${n === v ? " selected" : ""}>${n}${n === TRADE_DEFAULT ? " (standard)" : ""}</option>`).join("");
@@ -106,6 +114,7 @@ export function houseRows(setup) {
 }
 export function onSetupRow(t, setup) {
   if (t.id === "pick-king") setup.dragonKing = t.value;
+  else if (t.id === "pick-inner") setup.innerBoard = t.value;
   else if (t.id === "trade-s" || t.id === "trade-c") (setup.trade ||= {})[t.id.slice(-1)] = Number(t.value);
   else return false;
   return true;

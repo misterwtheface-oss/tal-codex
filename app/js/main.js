@@ -1,10 +1,12 @@
 // main.js — screens: deck overview, deck detail, setup (DECK-1..3, SET-1..3 first pass). Maths: formulas.js only.
+// Board section: board.js (SPC-1..7).
 // Card library, card page and the shared card row: library.js (IDX-2..5).
-import { buildDecks, deckSize, deckMetrics, fighter, kingMetrics, DRAGON_DECKS } from "./formulas.js?v=f38c8532";
-import { fields, barMax, rows, fightNote, armourNote, kingLabel, kingPage, drawnBy, kingRow, houseRows, onSetupRow, row,
-  tradeNote } from "./deckextra.js?v=746057de";
-import { initLibrary, libraryRoute, cardRow, lazy, deckName, loadText } from "./library.js?v=b7b64b64";
-import { charRoute, initCharacters } from "./characters.js?v=a33b667e";
+import { buildDecks, deckSize, deckMetrics, fighter, kingMetrics, DRAGON_DECKS } from "./formulas.js?v=cde3f068";
+import { fields, barMax, rows, fightNote, armourNote, kingLabel, kingPage, drawnBy, kingRow, innerRow, houseRows,
+  onSetupRow, row, tradeNote } from "./deckextra.js?v=e8752790";
+import { initLibrary, libraryRoute, cardRow, lazy, deckName, loadText } from "./library.js?v=5074f269";
+import { charRoute, initCharacters } from "./characters.js?v=12027fee";
+import { boardRoute, initBoard, loadBoard } from "./board.js?v=d727eacf";
 
 const KEY = "talcodex.setup.v1";
 const $ = (id) => document.getElementById(id);
@@ -117,7 +119,7 @@ function renderSetup() {
         <input class="switch" type="checkbox" id="x-${e.id}" data-exp="${e.id}"${isOn ? " checked" : ""}${lock ? " disabled" : ""}></div>`;
       if (isOn && e.challenge) html += `<div class="exp sub"><label for="c-${e.id}">Challenge deck</label>
         <input class="switch" type="checkbox" id="c-${e.id}" data-ch="${e.id}"${setup.challenge[e.id] ? " checked" : ""}></div>`;
-      if (isOn && e.id === "dragon") html += kingRow(setup);
+      if (isOn && e.id === "dragon") html += kingRow(setup) + innerRow(setup);
       if (isOn && e.short) html += `<div class="exp sub"><label for="bm-short">Short deck (house rule)</label>
         <input class="switch" type="checkbox" id="bm-short"${setup.bloodMoonShort ? " checked" : ""}></div>`;
       return html;
@@ -145,6 +147,9 @@ const charHooks = {
   pick: (id) => { setup.character = id; save(); renderMain(); },
 };
 
+// Board screens (board.js): the setup and its character with starting items.
+const boardCtx = { setup: () => setup, fighter: () => fighter(character(), data.cards) };
+
 // Layers follow the hash so the phone's Back button closes them (cache-and-pwa.md § Back button).
 // Each layer remembers its scroll, so Back from a card page returns to the list where it was (IDX-3).
 const scrollMem = {};
@@ -155,6 +160,7 @@ function route() {
   if (!layer.hidden) scrollMem[lastHash] = $("layer-body").scrollTop;
   lastHash = h;
   if (charRoute(h, $("layer-title"), $("layer-body"), charHooks)) layer.hidden = false;
+  else if (boardRoute(h, $("layer-title"), $("layer-body"), boardCtx)) layer.hidden = false;
   else if (h === "#/setup") { renderSetup(); layer.hidden = false; }
   else if (h.startsWith("#/deck/")) { renderDeck(decodeURIComponent(h.slice(7))); layer.hidden = false; }
   else if (libraryRoute(h)) layer.hidden = false;
@@ -177,10 +183,12 @@ async function start() {
   $("back").onclick = () => (history.length > 1 ? history.back() : (location.hash = ""));
   $("layer-body").addEventListener("change", onSetupChange);
   initCharacters($("layer-body"), charHooks);
+  initBoard($("layer-body"), boardCtx);
+  $("open-board").onclick = () => { if (location.hash !== "#/board") location.hash = "#/board"; };
   $("open-chars").onclick = () => { if (location.hash !== "#/chars") location.hash = "#/chars"; };
   window.addEventListener("hashchange", route);
   route();
   // Card text is not in the first load (data.json); fetch it once the screen is up so it is cached for offline use.
-  setTimeout(loadText, 2500);
+  setTimeout(() => { loadText(); loadBoard(); }, 2500);
 }
 start();
