@@ -4,7 +4,7 @@ import { buildDecks, deckSize, deckMetrics, fighter, kingMetrics, DRAGON_DECKS }
 import { fields, barMax, rows, fightNote, armourNote, kingLabel, kingPage, drawnBy, kingRow, houseRows, onSetupRow, row,
   tradeNote } from "./deckextra.js?v=746057de";
 import { initLibrary, libraryRoute, cardRow, lazy, deckName, loadText } from "./library.js?v=b7b64b64";
-import { charRoute, initCharacters } from "./characters.js?v=13040c27";
+import { charRoute, initCharacters } from "./characters.js?v=a33b667e";
 
 const KEY = "talcodex.setup.v1";
 const $ = (id) => document.getElementById(id);

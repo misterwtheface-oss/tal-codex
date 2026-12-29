@@ -3,23 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1c140d">
+<meta name="theme-color" content="#020202">
 <title>Talisman Codex</title>
-<link rel="stylesheet" href="app/css/app.css?v=bd4830af">
+<link rel="stylesheet" href="app/css/chrome.css?v=6543d1c0">
+<link rel="stylesheet" href="app/css/app.css?v=b206b629">
 </head>
 <body>
 <header class="top">
-  <h1>Talisman Codex</h1>
-  <div class="top-acts"><button class="btn" id="open-library" type="button">Browse cards</button>
-  <button class="btn" id="open-chars" type="button">Browse characters</button>
-  <button class="btn" id="open-setup" type="button">Change setup</button></div>
+  <div class="top-bar"><h1>Talisman Codex</h1></div>
+  <div class="top-acts"><button class="btn pri" id="open-library" type="button">Browse cards</button>
+  <button class="btn pri" id="open-chars" type="button">Browse characters</button>
+  <button class="btn pri" id="open-setup" type="button">Change setup</button></div>
 </header>
 <main id="main" class="main"></main>
 <section id="layer" class="layer" hidden>
-  <div class="layer-bar"><button class="btn" id="back" type="button">Back</button><h2 id="layer-title"></h2></div>
+  <div class="layer-bar"><button class="rbtn" id="back" type="button" aria-label="Back"><span>Back</span></button><h2 id="layer-title"></h2></div>
   <div id="layer-body" class="layer-body"></div>
 </section>
-<script type="module" src="app/js/main.js?v=f40fe0ea"></script>
+<script type="module" src="app/js/main.js?v=4b7ae465"></script>
 <script>
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("sw.js").catch(() => {});

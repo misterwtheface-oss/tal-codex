@@ -77,7 +77,7 @@ function renderPage(id, title, body, hooks) {
       <div><div class="chr-meta">${esc(c.align)} · ${esc(c.expName)}</div>
         <div class="chr-meta">Starts at <b>${esc(c.start)}</b> with ${start}</div>
         <div class="chr-meta">Moves with ${c.move} die</div>
-        <button class="btn chr-pick" type="button" data-pick="${esc(c.id)}"${picked ? " disabled" : ""}>
+        <button class="btn pri chr-pick" type="button" data-pick="${esc(c.id)}"${picked ? " disabled" : ""}>
           ${picked ? "Playing as this character" : "Play as this character"}</button></div>
     </div>
     <div class="chr-stats">${[["Strength", c.s], ["Craft", c.c], ["Life", c.l], ["Fate", c.f]]
