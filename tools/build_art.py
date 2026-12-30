@@ -4,8 +4,6 @@ Called from build_data.py. Copies and compresses, never invents:
   * card pictures from `_tal_extract/data/card_art.json` (the game's own lookup, DAT-6): the plain file for list rows
     (`art/s/`), the `c_` file for the card page (`art/c/`, `UIAdventureCard::SetLargeCardLayout` @ 0x20c85c0 sets
     "c_%s", DQ-5). A card with no proven picture gets none (no name-guess match, A-provenance-guards).
-  * UI chrome (panels, buttons, header, tick boxes, frame edges, wood and parchment) into `art/ui/ch_*` and the
-    generated `app/css/chrome.css` (CSS variables app.css uses; DESIGN.md § Panels, § Header, § Buttons).
   * card frames, card backs, expansion emblems and stat badges from `assets/png/ui` (`art/ui/`), named by the texture
     strings in `UIAdventureCard::_SetCard` @ 0x20cab0c, `SetLargeCardLayout` @ 0x20c85c0 and
     `UIAdventureCard::SetExpansionIcon(UIElement*, int, CardIDType)` @ 0x20ce5a0 (see DESIGN.md § Card pieces).
@@ -17,7 +15,6 @@ import hashlib
 import io
 import json
 import pathlib
-import re
 import sys
 from collections import deque
 
@@ -111,94 +108,6 @@ def window(im, seed):
     return [r(min(xs), w), r(min(ys), h), r(max(xs) - min(xs) + 1, w), r(max(ys) - min(ys) + 1, h)], alpha
 
 
-# UI chrome (F6, UI-1; DESIGN.md § Panels, § Header, § Buttons). Each piece: CSS variable, texture under ui/ui/ui,
-# crop box in stored pixels (None = whole), output size in pixels. The output keeps the aspect of the texture's
-# authored size (tex_res_infos.xml; the pack stores every texture as a square), so no piece shows the square shape,
-# and is never larger than the authored size of what it shows (build stops otherwise; DESIGN.md § Scale rules). Output sizes are the
-# CSS size x 3 (whole CSS px in app.css), smaller where the authored size caps them.
-CHROME = [
-    ("wood", "bgwood", None, (400, 400)),                       # page ground, 200 px tile
-    ("head-l", "config/title_left_end", None, (129, 144)),      # header end, 43 x 48 px
-    ("head-m", "config/title_mid", None, (291, 144)),           # header strip, repeat-x, 48 px tall
-    ("panel", "tooltip", (4, 12, 252, 244), (460, 93)),         # dark panel, 9-slice 8 / 4 px
-    ("plate", "pop_out_menu01", (2, 10, 126, 118), (231, 44)),  # small dark plate, 9-slice 10 / 5 px
-    ("silver", "frame_top_mid03", (4, 10, 126, 116), (444, 84)),  # silver button, 3-slice 24 / 8 px
-    ("strip", "nameframe", (0, 4, 128, 120), (400, 78)),        # parchment strip, 3-slice 30 / 10 px, 26 px tall
-    ("paper", "paper", (32, 32, 96, 96), (255, 255)),           # parchment tile (centre of the sheet), 85 px
-    ("tick-on", "buttons/tickbox_on", None, (78, 78)),          # 26 px tick box
-    ("tick-off", "buttons/tickbox_off", None, (78, 78)),
-    ("caret", "buttons/dropmenu_arrow_down", None, (36, 36)),   # 12 px select caret
-]
-# Round buttons: RGB art with the game's white-disc mask button01_alpha applied as alpha (UIButton::Initialise @
-# 0x20f6f8c loads "button01_alpha"); 36 px buttons.
-ROUND = [("back", "buttons/return_button01")]
-ROUND_OUT = 108
-# Frame edges (UIFrameEdge::Initialise @ 0x212ed80 / Render @ 0x212ee44): four square corners + four edges, no centre.
-# Composed into one 9-slice image; corner = 12 CSS px (decoded range 10-16 px at 390 px), so 36 px here.
-EDGE_OUT = 36
-
-
-def authored_sizes(ext_data):
-    xml = (ext_data / "packs" / "core" / "core" / "tex_res_infos.xml")
-    if not xml.exists():
-        sys.exit(f"missing {xml} (404 guard)")
-    return {m.group(3).lower(): (int(m.group(1)), int(m.group(2))) for m in
-            re.finditer(r'width="(\d+)" height="(\d+)" name="([^"]+)"', xml.read_text(encoding="utf-8", errors="ignore"))}
-
-
-def chrome(wr, ext_data):
-    """Write the UI chrome textures and app/css/chrome.css (CSS variables pointing at them); return their keys."""
-    auth = authored_sizes(ext_data)
-    keys, css = [], []
-
-    def restored(rel):
-        name = rel.split("/")[-1]
-        if name not in auth:
-            sys.exit(f"no authored size for {name} in tex_res_infos.xml")
-        im = wr.open(wr.ui / f"{rel}.png").convert("RGBA")
-        return im, auth[name], im.size
-
-    def emit(var, im, rel):
-        k = wr.put("ui", f"ch_{var}", im, 88)
-        keys.append(k)
-        css.append(f'  --tx-{var}: url("../art/ui/{k}.webp"); /* {rel} */')
-
-    for var, rel, crop, out in CHROME:
-        im, (aw, ah), (sw, sh) = restored(rel)
-        if crop:
-            l, t, r, b = crop
-            im = im.crop(crop)
-            aw, ah = round((r - l) * aw / sw), round((b - t) * ah / sh)
-        if out[0] > aw or out[1] > ah:
-            sys.exit(f"chrome {var}: output {out} larger than authored {aw}x{ah} (DESIGN.md § Scale rules)")
-        emit(var, im.resize(out, Image.LANCZOS), rel)
-        if var == "head-l":
-            emit("head-r", im.resize(out, Image.LANCZOS).transpose(Image.FLIP_LEFT_RIGHT), rel + " (mirrored)")
-
-    mask = wr.open(wr.ui / "buttons" / "button01_alpha.png").convert("L").resize((ROUND_OUT, ROUND_OUT), Image.LANCZOS)
-    for var, rel in ROUND:
-        im, (aw, ah), _ = restored(rel)
-        if ROUND_OUT > min(aw, ah):
-            sys.exit(f"chrome {var}: larger than authored")
-        im = im.resize((ROUND_OUT, ROUND_OUT), Image.LANCZOS)
-        im.putalpha(mask)
-        emit(var, im, rel + " + buttons/button01_alpha")
-
-    e = EDGE_OUT
-    frame = Image.new("RGBA", (3 * e, 3 * e), (0, 0, 0, 0))
-    for part, (x, y) in {"tl": (0, 0), "t": (1, 0), "tr": (2, 0), "l": (0, 1), "r": (2, 1), "bl": (0, 2), "b": (1, 2),
-                         "br": (2, 2)}.items():
-        im, (aw, _), _ = restored(f"edge_{part}")
-        if e > aw:
-            sys.exit("chrome edge: larger than authored")
-        frame.alpha_composite(im.resize((e, e), Image.LANCZOS), (x * e, y * e))
-    emit("frame", frame, "edge_tl/t/tr/l/r/bl/b/br")
-
-    (APP / "app" / "css" / "chrome.css").write_text(
-        "/* Generated by tools/build_art.py (chrome): the game's UI textures for app.css. Do not edit. */\n:root {\n"
-        + "\n".join(css) + "\n}\n", encoding="utf-8", newline="\n")
-    return keys
-
 
 def build(ext_data, cards, used_sections):
     """Write the art files; return (per-card {id: {a, b}}, ui block for data.json)."""
@@ -266,8 +175,6 @@ def build(ext_data, cards, used_sections):
         im = wr.open(wr.ui / "buttons" / f"frame_{s}_button01.png").convert("RGBA")
         ui["stats"][s] = wr.put("ui", f"stat_{s}", im, 85)
 
-    chrome_keys = chrome(wr, ext_data)
-
     # Remove files from older builds; then the 404 guard over every key handed to the app.
     for p in OUT.rglob("*.webp"):
         if p.relative_to(OUT).as_posix() not in wr.keep:
@@ -284,7 +191,6 @@ def build(ext_data, cards, used_sections):
     for v in ui["backs"].values():
         want |= {f"ui/{v['l']}.webp", f"ui/{v['s']}.webp"}
     want |= {f"ui/{k}.webp" for k in list(ui["emblems"].values()) + list(ui["stats"].values())}
-    want |= {f"ui/{k}.webp" for k in chrome_keys}
     gone = [w for w in want if not (OUT / w).exists()]
     if gone:
         sys.exit(f"art keys without a file (404 guard): {gone[:5]}")

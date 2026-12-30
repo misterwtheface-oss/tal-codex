@@ -3,25 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#020202">
+<meta name="theme-color" content="#0c0b0a">
 <title>Talisman Codex</title>
-<link rel="stylesheet" href="app/css/chrome.css?v=6543d1c0">
-<link rel="stylesheet" href="app/css/app.css?v=46505053">
+<link rel="stylesheet" href="app/css/app.css?v=3f9693b4">
 </head>
 <body>
-<header class="top">
-  <div class="top-bar"><h1>Talisman Codex</h1></div>
-  <div class="top-acts"><button class="btn pri" id="open-library" type="button">Browse cards</button>
-  <button class="btn pri" id="open-board" type="button">Browse board</button>
-  <button class="btn pri" id="open-chars" type="button">Browse characters</button>
-  <button class="btn pri" id="open-setup" type="button">Change setup</button></div>
+<header class="top" id="top">
+  <div class="brand">Talisman <b>Codex</b></div>
+  <button class="btn" id="open-setup" type="button" aria-label="Change setup"><span id="setup-who"></span><i class="cog" aria-hidden="true"></i></button>
 </header>
 <main id="main" class="main"></main>
 <section id="layer" class="layer" hidden>
-  <div class="layer-bar"><button class="rbtn" id="back" type="button" aria-label="Back"><span>Back</span></button><h2 id="layer-title"></h2></div>
+  <div class="layer-bar"><button class="backbtn" id="back" type="button">Back</button><h2 id="layer-title"></h2></div>
   <div id="layer-body" class="layer-body"></div>
 </section>
-<script type="module" src="app/js/main.js?v=c7aeba18"></script>
+<nav id="tabs" class="tabs" aria-label="Sections">
+  <a href="#" data-tab="">Decks</a><a href="#/library" data-tab="#/library">Cards</a><a href="#/board" data-tab="#/board">Board</a><a href="#/chars" data-tab="#/chars">Characters</a>
+</nav>
+<script type="module" src="app/js/main.js?v=7a37ee1c"></script>
 <script>
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("sw.js").catch(() => {});

@@ -44,6 +44,7 @@ function renderMain() {
   const max = barMax(shown.map((e) => e[2]), flds);
   const others = Object.keys(decks).filter((s) => !enc.includes(s) && !DRAGON_DECKS.includes(s) && deckSize(decks[s])).sort();
 
+  $("setup-who").textContent = ch.name;
   main.innerHTML = `
     <div class="setup-line"><b>${esc(ch.name)}</b> · Strength ${ch.baseS} · Craft ${ch.c} · Life ${ch.l} · Fate ${ch.f}
       <br>${on.map((e) => esc(e.name)).join(", ")}</div>
@@ -56,8 +57,8 @@ function renderMain() {
       </button>`).join("")}
     <h2 class="sec-title">Other decks</h2>
     <div class="other">${others.map((s) =>
-      `<button class="btn" type="button" data-deck="${s}">${esc(deckName(s))}<span>${s === "TALISMAN" ? talismanSize(decks, setup)
-        : deckSize(decks[s])}</span></button>`).join("")}</div>`;
+      `<button class="orow" type="button" data-deck="${s}"><span>${esc(deckName(s))}</span><span class="copies">${s === "TALISMAN" ? talismanSize(decks, setup)
+        : deckSize(decks[s])} cards</span><i class="chev" aria-hidden="true"></i></button>`).join("")}</div>`;
   window.scrollTo(0, keep); // A-no-scroll-reset
 }
 
@@ -184,8 +185,19 @@ function route() {
   else if (h === "#/setup") { renderSetup(); layer.hidden = false; }
   else if (h.startsWith("#/deck/")) { renderDeck(decodeURIComponent(h.slice(7))); layer.hidden = false; }
   else if (libraryRoute(h)) layer.hidden = false;
-  else { layer.hidden = true; renderMain(); return; }
+  else { layer.hidden = true; setTabs(""); renderMain(); return; }
+  setTabs(h);
   $("layer-body").scrollTop = scrollMem[h] || 0;
+}
+
+// Bottom tabs (DESIGN.md § Structure): a tab's own screen keeps the header and tab bar; a page opened from it (card,
+// character, space, deck, setup) covers both and shows Back.
+const TABS = ["", "#/library", "#/board", "#/chars"];
+function setTabs(h) {
+  const root = TABS.includes(h);
+  document.body.classList.toggle("sub", !root);
+  document.body.classList.toggle("tab", root && !!h);
+  for (const a of document.querySelectorAll("#tabs a")) a.classList.toggle("on", a.dataset.tab === h);
 }
 
 async function start() {
@@ -204,8 +216,13 @@ async function start() {
   $("layer-body").addEventListener("change", onSetupChange);
   initCharacters($("layer-body"), charHooks);
   initBoard($("layer-body"), boardCtx);
-  $("open-board").onclick = () => { if (location.hash !== "#/board") location.hash = "#/board"; };
-  $("open-chars").onclick = () => { if (location.hash !== "#/chars") location.hash = "#/chars"; };
+  // Switching tabs replaces the history entry: Back from a tab leaves the app instead of walking through the tabs.
+  $("tabs").addEventListener("click", (ev) => {
+    const a = ev.target.closest("a[data-tab]");
+    if (!a) return;
+    ev.preventDefault();
+    if (a.dataset.tab !== location.hash) location.replace(a.dataset.tab || "#");
+  });
   window.addEventListener("hashchange", route);
   route();
   // Card text is not in the first load (data.json); fetch it once the screen is up so it is cached for offline use.
