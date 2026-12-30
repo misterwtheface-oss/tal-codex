@@ -239,13 +239,14 @@ def main():
 
 
 def build_install():
-    """Installability (UI-3): home-screen icons from the base game's Talisman card art, full bleed, plus the manifest."""
+    """Installability (UI-3): home-screen icons from the base game's Talisman card art, full bleed, plus the manifest.
+    The square texture is shown about 3:2 on the game's small cards (DESIGN.md § Card pieces): widened to that first."""
     sys.path.insert(0, str(APP.parent / "tools" / "app"))
     from pwa import write_install
     write_install(str(APP), str(EXT.parent / "assets" / "png" / "base" / "base" / "cards" / "talisman.png"), {
         "name": "Talisman Codex", "short_name": "Talisman Codex",
         "description": "Deck contents, start-of-game odds and character dossiers for Talisman (digital edition).",
-        "background_color": "#0c0b0a", "theme_color": "#0c0b0a"}, fill=1.0)
+        "background_color": "#0c0b0a", "theme_color": "#0c0b0a"}, fill=1.0, aspect=(3, 2))
     print("install: manifest.webmanifest + 4 icons in assets/app/")
 
 
