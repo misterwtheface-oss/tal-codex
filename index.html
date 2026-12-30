@@ -5,11 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0c0b0a">
 <title>Talisman Codex</title>
-<link rel="stylesheet" href="app/css/app.css?v=3f9693b4">
+<link rel="manifest" href="manifest.webmanifest?v=e12a9fba">
+<link rel="apple-touch-icon" href="assets/app/apple-touch-icon.png?v=4c41040e">
+<link rel="icon" type="image/png" href="assets/app/icon-192.png?v=edc44525">
+<link rel="stylesheet" href="app/css/app.css?v=00fb68bd">
 </head>
 <body>
 <header class="top" id="top">
   <div class="brand">Talisman <b>Codex</b></div>
+  <button class="btn" id="install" type="button" hidden>Install app</button>
   <button class="btn" id="open-setup" type="button" aria-label="Change setup"><span id="setup-who"></span><i class="cog" aria-hidden="true"></i></button>
 </header>
 <main id="main" class="main"></main>
@@ -25,6 +29,14 @@
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("sw.js").catch(() => {});
 }
+/* installable (UI-3, as Lapidary Codex D-067): Install app shows only when the browser offers it */
+(() => {
+  const b = document.getElementById("install");
+  let ask = null;
+  addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); ask = e; b.hidden = false; });
+  addEventListener("appinstalled", () => { ask = null; b.hidden = true; });
+  b.addEventListener("click", async () => { if (!ask) return; ask.prompt(); await ask.userChoice; ask = null; b.hidden = true; });
+})();
 </script>
 </body>
 </html>

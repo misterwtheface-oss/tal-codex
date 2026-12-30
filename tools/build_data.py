@@ -235,6 +235,18 @@ def main():
     print(f"characters.json: {len(characters)} characters, {n_doss} dossiers, {OUT_CHARS.stat().st_size // 1024} KB")
     build_board(set(out_cards), {c["id"] for c in characters})
     build_expansions({e["id"] for e in expansions})
+    build_install()
+
+
+def build_install():
+    """Installability (UI-3): home-screen icons from the base game's Talisman card art, full bleed, plus the manifest."""
+    sys.path.insert(0, str(APP.parent / "tools" / "app"))
+    from pwa import write_install
+    write_install(str(APP), str(EXT.parent / "assets" / "png" / "base" / "base" / "cards" / "talisman.png"), {
+        "name": "Talisman Codex", "short_name": "Talisman Codex",
+        "description": "Deck contents, start-of-game odds and character dossiers for Talisman (digital edition).",
+        "background_color": "#0c0b0a", "theme_color": "#0c0b0a"}, fill=1.0)
+    print("install: manifest.webmanifest + 4 icons in assets/app/")
 
 
 def build_expansions(exp_ids):

@@ -43,6 +43,10 @@ button, select, input { font: inherit; color: inherit; }
 .btn { display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; border: 1px solid var(--edge); border-radius: 8px;
   background: var(--surface-hi); color: var(--label); cursor: pointer; white-space: nowrap; }
 .btn:active { background: #26221e; }
+.btn[hidden] { display: none; }
+#install { margin: 0 8px 0 auto; flex-shrink: 0; }
+#open-setup { min-width: 0; }
+#setup-who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .btn.pri { background: var(--gold); border-color: var(--gold); color: #1c150a; font-weight: 600; }
 .btn.pri:active { background: #c9ab66; }
 .btn.pri:disabled { background: var(--surface-hi); border-color: var(--edge); color: var(--dim); cursor: default; }
