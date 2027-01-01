@@ -4,7 +4,7 @@
 // first visit. Routes: #/board, #/space/<key>. Maths: formulas.js only (P8); no game rule lives here (D-006).
 import { rollUnder, statRollRows, spaceFight } from "./formulas.js?v=98dcedb9";
 import { pct, row } from "./deckextra.js?v=85de8058";
-import { renderDossier } from "./characters.js?v=12027fee";
+import { renderDossier } from "./characters.js?v=d03699e4";
 
 const KEY = "talcodex.board.v1";
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -83,7 +83,7 @@ function renderRegion(title, body, ctx) {
     <p class="note">Odds for ${esc(f.name)} at starting Strength ${f.baseS}, Craft ${f.c}${f.f > 0 ? ", with one Fate reroll in fights" : ""}.</p>
     <ul class="crows">${spacesOf(r, setup).map((k) => {
       const s = board.spaces[k];
-      return `<li><a class="crow" href="#/space/${encodeURIComponent(k)}"><div class="crow-main">
+      return `<li><a class="crow" href="#/space/${encodeURIComponent(k)}">${s.art.length ? `<img class="sq-thumb" alt="" loading="lazy" src="app/art/sq/${s.art[0]}.webp">` : ""}<div class="crow-main">
         <div class="crow-top"><b>${esc(s.name)}</b><span class="copies">${s.n > 1 ? `×${s.n} · ` : ""}${draws(s)}</span></div>
         <div class="crow-sub"><span>${brief(s, f)}</span></div>
         ${s.src !== "code" ? `<div class="tags"><span class="tag unknown">Partly from text</span></div>` : ""}
@@ -164,6 +164,7 @@ function renderSpace(key, title, body, ctx) {
   for (const e of s.inter) (groups[e.g] ||= []).push(e);
   title.textContent = s.name;
   body.innerHTML = `
+    ${s.art.length ? `<div class="sq-pics">${s.art.map((a) => `<img alt="" src="app/art/sq/${a}.webp">`).join("")}</div>` : ""}
     <p class="stats">${esc(reg.label)}${s.n > 1 ? ` · ${s.n} spaces` : ""} · ${draws(s)}${s.one ? " · one space per turn" : ""}</p>
     <h3 class="sec-title">What landing does</h3>
     ${s.line ? `<p>${esc(s.line)}</p>` : ""}

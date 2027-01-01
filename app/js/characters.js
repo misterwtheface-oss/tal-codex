@@ -51,7 +51,7 @@ function renderList(title, body) {
     <p class="stats chr-count">${rows.length} of ${list.length} characters</p>
     <ul class="chr-list">${rows.map((c) => `
       <li><a class="chr-row" href="#/char/${encodeURIComponent(c.id)}">
-        <img src="${esc(c.img)}" alt="" width="48" height="48" loading="lazy">
+        <img src="${esc(c.img)}" alt="" width="52" height="52" loading="lazy">
         <div class="chr-row-text"><b>${esc(c.name)}</b>
           <span>${esc(c.align)} · ${esc(c.expName)} · starts at ${esc(c.start)}</span>
           <span>${statLine(c)}</span></div>

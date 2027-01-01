@@ -4,10 +4,10 @@
 import { buildDecks, deckSize, deckMetrics, fighter, kingMetrics, talismanSize, DRAGON_DECKS } from "./formulas.js?v=98dcedb9";
 import { fields, barMax, rows, fightNote, armourNote, kingLabel, kingPage, drawnBy, kingRow, innerRow, houseRows,
   onSetupRow, row, tradeNote } from "./deckextra.js?v=85de8058";
-import { initLibrary, libraryRoute, cardRow, lazy, deckName, loadText } from "./library.js?v=0a83c608";
-import { charRoute, initCharacters } from "./characters.js?v=12027fee";
-import { expsRoute, summaryCard, loadExps } from "./exps.js?v=8f4c6b73";
-import { boardRoute, initBoard, loadBoard } from "./board.js?v=eff0327f";
+import { initLibrary, libraryRoute, cardRow, lazy, deckName, loadText } from "./library.js?v=8d3ba23c";
+import { charRoute, initCharacters } from "./characters.js?v=d03699e4";
+import { expsRoute, summaryCard, loadExps } from "./exps.js?v=2ea86f21";
+import { boardRoute, initBoard, loadBoard } from "./board.js?v=54b7333f";
 
 const KEY = "talcodex.setup.v1";
 const $ = (id) => document.getElementById(id);

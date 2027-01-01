@@ -118,17 +118,20 @@ assert.equal(Object.keys(data.cards).length, 2052);
 const ogre = data.cards.OGRE;
 assert.equal(ogre.enemy.s, 5);
 const artDir = new URL("../app/art/", import.meta.url);
-assert.ok(ogre.a && existsSync(new URL(`s/${ogre.a}.webp`, artDir)), "Ogre row picture");
+assert.ok(ogre.a && existsSync(new URL(`r/${ogre.a}.webp`, artDir)), "Ogre row picture");
 assert.ok(ogre.b && existsSync(new URL(`c/${ogre.b}.webp`, artDir)), "Ogre card-page picture");
 // A card with no proven picture falls back to its deck back (IDX-2), which must exist.
 assert.ok(!data.cards.ALIGNMENT_GOOD.a);
 assert.ok(existsSync(new URL(`ui/${data.art.backs.ADVENTURE.s}.webp`, artDir)));
 // IDX-3: Ogre's deck (Adventure) is drawn on board spaces.
 assert.ok(data.spaces.decks.ADVENTURE.length > 0);
-// IDX-5: all art together under 12 MB.
+// Board space pictures from GameBoard::m_boardSquareDefs (D-031): the Chapel has one.
+const bjson = JSON.parse(readFileSync(new URL("../data/board.json", import.meta.url), "utf8"));
+assert.ok(existsSync(new URL(`sq/${bjson.spaces["OUTER/Chapel"].art[0]}.webp`, artDir)), "Chapel picture");
+// IDX-5 (D-031): all art together under 55 MB.
 let artBytes = 0;
-for (const sub of ["s", "c", "ui"]) for (const f of readdirSync(new URL(sub + "/", artDir))) artBytes += statSync(new URL(`${sub}/${f}`, artDir)).size;
-assert.ok(artBytes < 12 * 1024 * 1024, `art ${artBytes} bytes`);
+for (const sub of ["r", "c", "ui", "sq"]) for (const f of readdirSync(new URL(sub + "/", artDir))) artBytes += statSync(new URL(`${sub}/${f}`, artDir)).size;
+assert.ok(artBytes < 55 * 1024 * 1024, `art ${artBytes} bytes`);
 
 // Light first load: card text and citations live in cardtext.json (fetched on demand), one entry per card.
 const ctext = JSON.parse(readFileSync(new URL("../data/cardtext.json", import.meta.url), "utf8")).cards;

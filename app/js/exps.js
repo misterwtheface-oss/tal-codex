@@ -5,8 +5,8 @@
 import { buildDecks, deckSize, expFile, enemyProfile, sharedImpact, talismanSize, roll1Chance }
   from "./formulas.js?v=98dcedb9";
 import { pct } from "./deckextra.js?v=85de8058";
-import { renderDossier } from "./characters.js?v=12027fee";
-import { deckName } from "./library.js?v=0a83c608";
+import { renderDossier } from "./characters.js?v=d03699e4";
+import { deckName } from "./library.js?v=8d3ba23c";
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const num1 = (v) => (v == null ? "—" : v.toFixed(1));

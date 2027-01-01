@@ -72,10 +72,7 @@ const tagsHtml = (card, max = 99) =>
   fxTags(card).slice(0, max).map(([t, cl]) => `<span class="tag ${cl}">${esc(t)}</span>`).join("");
 
 // ---- card pieces
-const frameOf = (card, size) => {
-  const f = data.art.frames[data.art.frameOf[card.home]] || data.art.frames.adventure;
-  return f[size] || data.art.frames.adventure[size];
-};
+const frameOf = (card) => data.art.frames[data.art.frameOf[card.home]] || data.art.frames.adventure;
 const backOf = (card) => data.art.backs[card.home] || data.art.backs.ADVENTURE;
 const winStyle = (w) => `left:${w[0]}%;top:${w[1]}%;width:${w[2]}%;height:${w[3]}%`;
 
@@ -90,20 +87,23 @@ function keyNumbers(card) {
 const badge = (stat, v, big) =>
   `<span class="badge${big ? " big" : ""}" style="background-image:url(${ART}ui/${data.art.stats[stat]}.webp)">${v}</span>`;
 
-// Picture in the game's small card frame (rows), or the deck back with a marker when no picture is proven.
-function miniCard(card) {
+// The one card drawing (D-031): picture in the game's large card frame, or the deck back with a marker when no
+// picture is proven. Rows get the small files, loaded lazily; the card page the large ones and the title.
+function cardArt(card, big) {
+  const cls = big ? "bigcard" : "mini", at = big ? "src" : "data-src";
   if (!card.a) {
-    return `<span class="mini back"><img alt="" data-src="${ART}ui/${backOf(card).s}.webp"><i class="nopic">No art</i></span>`;
+    const back = backOf(card);
+    return `<span class="${cls} back"><img alt="" ${at}="${ART}ui/${big ? back.l : back.s}.webp"><i class="nopic">${big ? "No picture in the game files" : "No art"}</i></span>`;
   }
-  const f = frameOf(card, "s");
-  return `<span class="mini${f.top ? " top" : ""}"><img class="pic" alt="" style="${winStyle(f.win)}" data-src="${ART}s/${card.a}.webp"><img class="frm" alt="" data-src="${ART}ui/${f.k}.webp"></span>`;
+  const f = frameOf(card);
+  return `<span class="${cls}${f.top ? " top" : ""}"><img class="pic" alt="" style="${winStyle(f.win)}" ${at}="${ART}${big ? `c/${card.b}` : `r/${card.a}`}.webp"><img class="frm" alt="" ${at}="${ART}ui/${big ? f.k : f.kr}.webp">${big ? `<span class="ttl">${esc(card.name)}</span>` : ""}</span>`;
 }
 
 // The one card row (IDX-4): library list and deck screen.
 export function cardRow(id, n) {
   const c = data.cards[id];
   const nums = keyNumbers(c).map(([s, l, v]) => `${badge(s, v)}<span>${l} ${v}</span>`).join("");
-  return `<li><a class="crow" href="#/card/${encodeURIComponent(id)}">${miniCard(c)}
+  return `<li><a class="crow" href="#/card/${encodeURIComponent(id)}">${cardArt(c)}
     <span class="crow-main"><span class="crow-top"><b>${esc(c.name)}</b>${n ? `<span class="copies">×${n}</span>` : ""}</span>
     <span class="crow-sub">${nums ? `<span class="nums">${nums}</span>` : ""}<span>${esc(c.kind)}${c.home ? ` · ${esc(deckName(c.home))}` : ""}</span></span>
     <span class="tags">${tagsHtml(c, 3)}</span></span></a></li>`;
@@ -180,15 +180,6 @@ function onFilter(ev) {
 }
 
 // ---- card page (IDX-3)
-function bigCard(c) {
-  if (!c.b) {
-    return `<div class="bigcard back"><img alt="" src="${ART}ui/${backOf(c).l}.webp"><i class="nopic">No picture in the game files</i></div>`;
-  }
-  const f = frameOf(c, "l");
-  return `<div class="bigcard${f.top ? " top" : ""}"><img class="pic" alt="" style="${winStyle(f.win)}" src="${ART}c/${c.b}.webp">
-    <img class="frm" alt="" src="${ART}ui/${f.k}.webp"><span class="ttl">${esc(c.name)}</span></div>`;
-}
-
 const emblem = (e) => (data.art.emblems[e.num] ? `<img class="emb" alt="" src="${ART}ui/${data.art.emblems[e.num]}.webp">` : "");
 
 export function renderCard(id) {
@@ -209,7 +200,7 @@ export function renderCard(id) {
   $("layer-title").textContent = c.name;
   $("layer-body").innerHTML = `
     <div class="cardpage">
-      ${bigCard(c)}
+      ${cardArt(c, true)}
       <div class="cardinfo">
         <div class="kindline">${esc(c.kind)}${c.enemy && c.enemy.type ? ` · ${esc(c.enemy.type)}` : ""}</div>
         ${nums.length ? `<div class="bignums">${nums.map(([s, l, v]) => `<span class="bn">${badge(s, v, true)}<span>${l} ${v}</span></span>`).join("")}</div>` : ""}

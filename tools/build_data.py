@@ -178,6 +178,7 @@ def main():
         out_cards[cid]["home"] = min(secs, key=lambda s: (order.get(s, 99), s))
         used_sections |= secs
     art, ui = build_art.build(EXT, out_cards, used_sections)
+    sq_art = ui.pop("squares")  # board space pictures go into board.json (loaded with the Board), not data.json
     for cid, rec in art.items():
         out_cards[cid].update(rec)
 
@@ -233,7 +234,7 @@ def main():
           f"{len(characters)} characters, {OUT.stat().st_size // 1024} KB")
     print(f"cardtext.json: {len(text)} cards, {OUT_TEXT.stat().st_size // 1024} KB")
     print(f"characters.json: {len(characters)} characters, {n_doss} dossiers, {OUT_CHARS.stat().st_size // 1024} KB")
-    build_board(set(out_cards), {c["id"] for c in characters})
+    build_board(set(out_cards), {c["id"] for c in characters}, sq_art)
     build_expansions({e["id"] for e in expansions})
     build_install()
 
@@ -281,12 +282,12 @@ def note_slug(key):
     return re.sub(r"[^a-z0-9]+", "_", key.lower()).strip("_")
 
 
-def build_board(card_ids, char_ids):
+def build_board(card_ids, char_ids, sq_art):
     """data/board.json for the Board section (SPC-1..7) from the extract's space_guide.json (tools/space_guide.py),
     plus the drafted strategy notes in content/spaces/ (SPC-5). Loaded when the Board opens (first load stays light,
     D-024). Every interaction keeps its src (code | card text) and evidence; links to cards / characters the app does
     not carry are kept as plain names (counted, never dropped: P7). A note file that matches no space or region fails
-    the build (no silent orphan)."""
+    the build (no silent orphan). `art` = the painted picture of each of the space's squares (build_art, D-031)."""
     g = load("space_guide.json")
     spaces, unlinked = {}, 0
     for key, s in g["spaces"].items():
@@ -304,6 +305,7 @@ def build_board(card_ids, char_ids):
             "cond": s["conditionsText"], "statRoll": s["statRoll"], "tests": s["tests"], "one": s["oneSpacePerTurn"],
             "unknowns": s["unknowns"], "ev": s["ev"], "src": s["src"], "inter": inter,
             "note": md_blocks(SPACE_NOTES / f"{note_slug(key)}.md"),
+            "art": [sq_art[q] for q in s["squares"] if q in sq_art],
         }
     regions = [{**r, "note": md_blocks(SPACE_NOTES / f"region_{note_slug(r['id'])}.md")} for r in g["regions"]]
     known = {note_slug(k) for k in spaces} | {"region_" + note_slug(r["id"]) for r in regions}
@@ -354,6 +356,26 @@ def md_blocks(f):
     return blocks
 
 
+# Character orb = the game's own round character token (D-031): "frame_<portrait>01" beside the portrait in the same
+# chars folder (Steam PC texture, 512 px), cut to its gold ring (same box on every token, measured) with a smooth round
+# edge, since the texture's corners are black, not transparent.
+TOKEN_BOX = (65, 65, 446, 446)
+
+
+def token_path(portrait):
+    d, f = portrait.rsplit("/", 1)
+    return f"{d.replace('assets/png/', 'assets/pc_png/', 1)}/frame_{f[:-4]}01.png"
+
+
+def round_token(ims):
+    from PIL import Image, ImageDraw
+    im = ims[0]  # Shipper crops to TOKEN_BOX afterwards; the round mask is drawn on that box, 4x then reduced
+    m = Image.new("L", (im.width * 4, im.height * 4), 0)
+    ImageDraw.Draw(m).ellipse(tuple(v * 4 for v in TOKEN_BOX), fill=255)
+    im.putalpha(m.resize(im.size, Image.LANCZOS))
+    return im
+
+
 def build_characters(chars):
     """data/characters.json for the Characters screens (CHR-1, CHR-2). Facts from characters.json, the plain-words
     lines from character_plain.json (hand-written from the cited codeNotes), dossiers from content/dossiers.
@@ -385,7 +407,7 @@ def build_characters(chars):
         for t, p in zip(c["textVsCode"], pl["textVsCode"]):
             if not t.startswith(p["code"]):
                 errs.append(f"{cid}: plain text-vs-code line written for another entry ({p['code']!r})")
-        rel = sh.ship(c["portrait"], "chars", name=cid, quality=85)
+        rel = sh.ship(token_path(c["portrait"]), "chars", name=cid, size=320, quality=85, box=TOKEN_BOX, fn=round_token)
         doss = dossier(cid)
         n_doss += doss is not None
         exp = c.get("expansion") or ""
