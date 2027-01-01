@@ -36,6 +36,33 @@ PIC_PAGE, PIC_ROW = (300, 400), (120, 160)
 CARD_PAGE, CARD_ROW = (400, 600), (144, 216)
 SQ_MAX = 640  # board space picture, longest side
 
+# Board space pictures turned upright (user 2027-01-01). The game stores them as its flat board map `ui/full_board`
+# draws them: seen from the bottom edge, so spaces on the other sides lie sideways or upside-down. Ringed boards (base
+# 0-48, Cataclysm 197-245 = base + 197): each ring runs counter-clockwise from its top-right corner (outer 6 a side,
+# middle 4, inner 2; checked on the map); a space is upright with its own outer edge at the bottom: top side 180,
+# left side 90 (counter-clockwise), bottom side 0, right side -90. Corners and the Crown lie diagonally and were
+# picked by eye, as were the expansion boards (checked at all four turns: sky up, trunks up, doors / figures upright);
+# their top-down spaces with no up (most Dungeon and Highland ones, the Dragon Tower floor) stay as stored.
+SQ_CORNER = {0: -90, 6: 180, 12: 0, 18: 0, 24: 180, 28: 180, 32: 0, 36: 0, 40: 180, 42: 180, 44: 0, 46: 0, 48: -90}
+# 197: the Cataclysm Chapel is a different picture from the base one
+SQ_TURN = {70: 90, 145: -90, 197: 180, **{i: -90 for i in (*range(107, 116), *range(125, 131))},  # City vertical arm
+           **{i: 90 for i in (162, 163, 164, *range(176, 185))}, **{i: 180 for i in range(186, 191)}}  # Woodland
+
+
+def sq_turn(sq):
+    """Degrees (counter-clockwise, PIL) that turn board space `sq` (SquareID) upright; see above."""
+    if sq in SQ_TURN:
+        return SQ_TURN[sq]
+    base = sq - 197 if 197 <= sq <= 245 else sq
+    if base > 48:
+        return 0
+    if base in SQ_CORNER:
+        return SQ_CORNER[base]
+    for lo, n in ((0, 6), (24, 4), (40, 2)):
+        if lo <= base < lo + 4 * n:
+            return (180, 90, 0, -90)[(base - lo) // n]
+    return 0
+
 # Deck section -> card frame (small = "<X>BgSmallPic" in _SetCard, large = "<X>BgLargePicCombat" in
 # SetLargeCardLayout). Sections without their own frame fall to the code's default branch: Adventure.
 FRAME = {"ADVENTURE": "adventure", "DUNGEON": "dungeon", "HIGHLAND": "highland", "CITY": "city",
@@ -188,7 +215,7 @@ def build(ext_data, cards, used_sections):
         ui["stats"][s] = wr.put("ui", f"stat_{s}", im, 85)
 
     for r in json.loads((ext_data / "board_art.json").read_text(encoding="utf-8"))["squares"]:
-        im = trim(wr.open(src / r["file"]).convert("RGB"))
+        im = trim(wr.open(src / r["file"]).convert("RGB")).rotate(sq_turn(r["square"]), expand=True)
         im.thumbnail((SQ_MAX, SQ_MAX), Image.LANCZOS)
         ui["squares"][r["id"]] = wr.put("sq", r["tex"].lower(), im, 78)
 
